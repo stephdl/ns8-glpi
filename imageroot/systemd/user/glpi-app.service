@@ -17,7 +17,7 @@ ExecStartPre=/bin/rm -f %t/glpi-app.pid %t/glpi-app.ctr-id
 ExecStart=/usr/bin/podman run --conmon-pidfile %t/glpi-app.pid \
     --cidfile %t/glpi-app.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/glpi.pod-id --replace -d --name glpi-app \
-    --volume glpi-data:/var/glpi:Z \
+    --volume glpi-data:/var/glpi:z \
     --volume %S/glpi/local_define.php:/var/www/glpi/config/local_define.php:ro,z \
     --volume %S/glpi/php-ns8.ini:/usr/local/etc/php/conf.d/zz-ns8.ini:ro,z \
     --env NS8_POD_HOSTNAME=${TRAEFIK_HOST} \
