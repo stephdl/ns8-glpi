@@ -18,7 +18,7 @@ ExecStartPre=/bin/rm -f %t/mariadb-app.pid %t/mariadb-app.ctr-id
 ExecStart=/usr/bin/podman run --conmon-pidfile %t/mariadb-app.pid \
     --cidfile %t/mariadb-app.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/glpi.pod-id --replace -d --name mariadb-app \
-    --volume mysql-data:/var/lib/mysql/:Z \
+    --volume mysql-data:/var/lib/mysql/:z \
     --env-file=%S/state/secrets/mariadb.env \
     --env MARIADB_DATABASE=glpi \
     --env MARIADB_USER=glpi \

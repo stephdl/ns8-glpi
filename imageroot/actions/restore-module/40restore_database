@@ -26,7 +26,7 @@ podman run \
   --interactive \
   --network=none \
   --volume=./initdb.d:/docker-entrypoint-initdb.d:z \
-  --volume mysql-data:/var/lib/mysql/:Z \
+  --volume mysql-data:/var/lib/mysql/:z \
   --env-file=secrets/mariadb.env \
   --env MARIADB_DATABASE=glpi \
   --env MARIADB_USER=glpi \
