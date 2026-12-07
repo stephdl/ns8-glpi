@@ -18,7 +18,7 @@ reponame="glpi"
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.36.0
 glpi_image="docker.io/glpi/glpi:12.0.2"
-mariadb_image="docker.io/mariadb:12.3.3"
+mariadb_image="docker.io/mariadb:12.3.4"
 
 # Show the GLPI version in the About page: the module version does not tell it
 metadata_file="ui/public/metadata.json"
