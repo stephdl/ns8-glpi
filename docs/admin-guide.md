@@ -1,0 +1,197 @@
+# Admin guide
+
+This guide is for the NS8 administrator who runs the module. The people who use GLPI have their
+own [user guide](user-guide.md). How the module works inside is in
+[architecture](architecture.md).
+
+The examples use the instance `glpi1`.
+
+## Install
+
+```sh
+add-module ghcr.io/stephdl/glpi:latest 1
+```
+
+The output of the command returns the instance name, for example `glpi1`.
+
+The `glpi-data` volume can go on an additional disk at install. It holds the GLPI configuration,
+the encryption key, the documents and the marketplace plugins. Several instances can run on one
+node, each with its own host name.
+
+## Pages of the module
+
+**Status** shows the services, the images and the volumes, with a button to open GLPI and one to
+restart the application.
+
+**Settings** holds the host name, Let's Encrypt, the default language, the password of the local
+`glpi` account, the user domain and the email sender.
+
+**About** shows the GLPI version next to the module version.
+
+## Settings
+
+Fill in the Settings page, or run `configure-module`:
+
+```sh
+api-cli run module/glpi1/configure-module --data - <<EOF
+{
+  "host": "glpi.example.org",
+  "lets_encrypt": false,
+  "language": "en_GB",
+  "user_domain": "ad.example.org",
+  "admin_group": "Domain Admins",
+  "ldap_sync": true,
+  "mail_from": "",
+  "admin_password": "Choose,a-strong1"
+}
+EOF
+```
+
+Read the settings with `api-cli run module/glpi1/get-configuration`. It never returns the
+password, only whether one is set.
+
+### Fields
+
+Every field is required, except `admin_password`.
+
+- `host`: host name of GLPI, with at least one dot. It must not be used by another route of
+  Traefik. HTTP is always redirected to HTTPS.
+- `lets_encrypt`: request a Let's Encrypt certificate (true/false). Needs a public name pointing
+  to the node.
+- `language`: default GLPI language: `en_GB`, `en_US`, `fr_FR`, `it_IT`, `es_ES`, `de_DE`,
+  `pt_PT`, `pt_BR` or `nl_NL`. Each user can change it in their preferences.
+- `user_domain`: NS8 user domain for LDAP login, OpenLDAP or Active Directory. It must exist in
+  the cluster. Empty for local accounts only.
+- `admin_group`: group of the user domain whose members get the Super-Admin profile. Empty for
+  none. Ignored without a user domain.
+- `ldap_sync`: synchronize the domain users every day (true/false). Always off without a user
+  domain.
+- `mail_from`: sender of the GLPI notifications. Empty means `noreply@<host>`.
+- `admin_password`: password of the local `glpi` account. At least 8 characters, with a
+  lowercase letter, an uppercase letter, a digit and a symbol. Required at the first
+  configuration. Leave it out later to keep the current one.
+
+Saving the settings restarts nothing, unless the host name changed: the pod then restarts, so the
+mail server sees the new name.
+
+### What the module writes into GLPI
+
+At every configuration, module update, smarthost change and user domain change, the module
+writes its settings into GLPI:
+
+- the URL `https://<host>`, the default language and the sender,
+- the password of `glpi`, when a new one was given,
+- the demo accounts `tech`, `normal` and `post-only`, disabled again,
+- the mail settings of the cluster smarthost,
+- the LDAP directory `ns8-<domain>` and the rule `NS8 administrators group`.
+
+A change made to these from the GLPI interface is overwritten. Everything else stays yours:
+profiles, entities, rules, plugins, notification templates.
+
+The internal `glpi-system` account is kept. GLPI uses it for automatic actions, and nobody can
+log in with it.
+
+To write the settings again by hand:
+
+```sh
+runagent -m glpi1 glpi-apply-config
+```
+
+## Users and groups
+
+Domain users log in with their domain account: the `sAMAccountName` on Active Directory, the
+`uid` on OpenLDAP. Disabled Active Directory accounts cannot log in. GLPI creates the account at
+the first login with the Self-Service profile, and updates the user data at each login.
+
+Members of `admin_group` get the Super-Admin profile on the root entity and its children. Their
+session opens with it. If the group no longer exists in the domain, the rule is removed and they
+log in as Self-Service.
+
+With `ldap_sync`, the timer `glpi-ldap-sync.timer` runs once a day, at a random time in the first
+hour. It updates the names and emails, disables the users removed from the domain, and enables
+them again if they come back.
+
+The local `glpi` account always works, even when the domain is down.
+
+### When the user domain goes away
+
+If the user domain is unreachable, the LDAP directory and the admin rule are kept as they are.
+
+If the user domain is removed from the cluster, the LDAP directory is disabled but not deleted.
+GLPI users stay linked to it and work again if the domain comes back. Local accounts still
+work. The same happens after a restore or a clone on a cluster without that domain.
+
+## Email
+
+GLPI sends its notifications through the cluster smarthost. Notifications are on only when the
+smarthost is set. Without it, GLPI sends nothing. A change of smarthost reaches GLPI at once.
+
+The host name of the pod is the GLPI host name, so the SMTP EHLO uses the FQDN.
+
+## Inventory with GLPI Agent
+
+GLPI fills its asset list from GLPI Agent, installed on each computer. The module does not turn
+the inventory on. The steps, from GLPI to the agents, are in the [agent guide](agent-guide.md).
+
+## Backup, restore, clone and move
+
+The backup holds a dump of the database, the database passwords and the `glpi-data` volume. The
+passwords must match `config_db.php`, stored in the volume, so they go together.
+
+A restore gives back the settings, the data and the `glpi` password. If the user domain is not in
+the cluster, LDAP login is disabled and local accounts still work.
+
+A clone keeps the host name of its source and gets no Traefik route, so both do not answer on the
+same name. Set a new host name in Settings to make it reachable. A move keeps its host name.
+
+## Upgrade
+
+The GLPI image updates the database schema at startup when its version changes. MariaDB updates
+its own tables too. After an update, the module writes its settings into GLPI again.
+
+Back up the instance before an upgrade to a new GLPI major version, and check that your plugins
+support it. Renovate opens the image update pull requests. It stays on the MariaDB 12.3 branch,
+and never merges a GLPI major version by itself.
+
+## Uninstall
+
+```sh
+remove-module --no-preserve glpi1
+```
+
+The module releases the user domain. The core removes the Traefik route.
+
+## Troubleshooting
+
+Read the logs of the module in the NS8 interface, or on the node:
+
+```sh
+journalctl _UID=$(id -u glpi1) -f
+```
+
+Show the module environment:
+
+```sh
+runagent -m glpi1 env
+```
+
+Run the GLPI console:
+
+```sh
+runagent -m glpi1 podman exec -ti glpi-app php /var/www/glpi/bin/console list
+```
+
+Run the user synchronization now:
+
+```sh
+runagent -m glpi1 systemctl --user start glpi-ldap-sync.service
+```
+
+The first start takes about one minute: GLPI installs its database. The settings reach GLPI once
+it answers, within 10 minutes.
+
+Domain users cannot log in: check that the domain is reachable, then run `glpi-apply-config` and
+read its output. It names the step that failed.
+
+No email: check the smarthost in the cluster settings, then run
+`glpi-apply-config` again.

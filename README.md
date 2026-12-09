@@ -1,140 +1,93 @@
 # ns8-glpi
 
 [GLPI](https://glpi-project.org/) IT service management for [NethServer 8](https://github.com/NethServer/ns8-core).
+Track your assets, open and follow tickets, and let the users of an NS8 user domain log in with
+their own account. GLPI sends its notifications through the cluster smarthost.
 
-The module runs the official `glpi/glpi` image (Apache, PHP, built-in cron worker) with a MariaDB LTS database in the same rootless pod.
-Traefik publishes it on a dedicated host name and always redirects HTTP to HTTPS.
-
-Features:
-
-- the local `glpi` Super-Admin password is set from NS8, the demo accounts `tech`, `normal` and `post-only` are disabled
-- login with GLPI local accounts and with the users of one NS8 user domain (OpenLDAP or Active Directory)
-- domain users are created at their first login with the Self-Service profile
-- members of an optional domain group get the Super-Admin profile
-- optional daily synchronization of domain users (names, emails, removed users get disabled)
-- email notifications through the cluster smarthost, when it is configured
-- default GLPI language chosen at configuration time
-- backup, restore, clone and move
-
-## Install
-
-Instantiate the module with:
-
-    add-module ghcr.io/stephdl/glpi:latest 1
-
-The output of the command will return the instance name.
-Output example:
-
-    {"module_id": "glpi1", "image_name": "glpi", "image_url": "ghcr.io/stephdl/glpi:latest"}
-
-## Configure
-
-Let's assume that the instance is named `glpi1`.
-
-Launch `configure-module` with the following parameters:
-
-- `host`: fully qualified domain name of the application
-- `lets_encrypt`: request a Let's Encrypt certificate (true/false)
-- `language`: default GLPI language, one of `en_GB`, `en_US`, `fr_FR`, `it_IT`, `es_ES`, `de_DE`, `pt_PT`, `pt_BR`, `nl_NL`
-- `user_domain`: NS8 user domain for LDAP login, empty for local accounts only
-- `admin_group`: group of the user domain whose members get the Super-Admin profile, empty for none
-- `ldap_sync`: synchronize domain users every day (true/false)
-- `mail_from`: sender of GLPI notifications, empty for `noreply@<host>`
-- `admin_password`: password of the GLPI local `glpi` account, at least 8 characters with lowercase and uppercase letters, a number and a symbol. Required at the first configuration, optional later
-
-Example:
-
-```
-api-cli run configure-module --agent module/glpi1 --data - <<EOF
-{
-  "host": "glpi.domain.com",
-  "lets_encrypt": false,
-  "language": "en_GB",
-  "user_domain": "ad.domain.com",
-  "admin_group": "Domain Admins",
-  "ldap_sync": true,
-  "mail_from": "",
-  "admin_password": "Choose,a-strong1"
-}
-EOF
+```mermaid
+flowchart LR
+    B[Browser]
+    subgraph NS8["NS8 node"]
+        T["Traefik :443<br/>HTTP redirected to HTTPS"] --> G
+        subgraph Pod["rootless pod glpi"]
+            G["glpi-app<br/>Apache, PHP"]
+            M[("mariadb-app<br/>database")]
+            G --- M
+        end
+        G --- V[("glpi-data<br/>config, documents, plugins")]
+        G -- "LDAP login" --> L["NS8 user domain<br/>OpenLDAP or AD"]
+        G -- "notifications" --> S["cluster smarthost"]
+    end
+    B -- "https://host/" --> T
 ```
 
-The first start installs the GLPI database, it takes about one minute.
-The demo accounts `tech`, `normal` and `post-only` are disabled.
-The internal `glpi-system` account is kept: GLPI uses it for automatic actions and nobody can log in with it.
+The module runs the official `glpi/glpi` image with a MariaDB database in the same rootless pod.
+Traefik publishes it on its own host name.
 
-The module writes its settings into GLPI at every configuration, module update, smarthost change and user domain change.
-If the user domain is unreachable, the LDAP settings and the admin rule are kept as they are.
-If the user domain is removed from the cluster, the LDAP directory is disabled but not deleted, and GLPI local accounts still work.
-The same applies after a restore or a clone on a cluster without that domain.
-The LDAP directory is named `ns8-<domain>` and the admin rule `NS8 administrators group`: changes made to them from the GLPI interface are overwritten.
+The local `glpi` account has the Super-Admin profile. Its password is set from NS8, and the
+default `glpi` password never stays open. The demo accounts `tech`, `normal` and `post-only` are
+disabled. Users of one NS8 user domain can log in too. GLPI creates their account at the first
+login, with the Self-Service profile. Members of an optional domain group get Super-Admin.
 
-Get the current configuration with:
+## Documentation
 
-    api-cli run get-configuration --agent module/glpi1
+- [Admin guide](docs/admin-guide.md): for the NS8 administrator. Install, settings, user domain,
+  email, backup and restore, upgrade, troubleshooting.
+- [User guide](docs/user-guide.md): for the people who use GLPI. Log in, profiles, notifications.
+- [Agent guide](docs/agent-guide.md): for whoever links the computers. Turn on the inventory,
+  download GLPI Agent on Windows, Linux or macOS, and link it to GLPI.
+- [Architecture](docs/architecture.md): containers, what the module writes into GLPI, backup,
+  events and actions.
 
-## Backup, restore, clone
+## Quick start
 
-The backup contains a dump of the database, the database credentials and the `glpi-data` volume (GLPI configuration, encryption key, documents, marketplace plugins).
-The `glpi-data` volume can be placed on an additional disk at install time.
+```sh
+add-module ghcr.io/stephdl/glpi:latest 1
+```
 
-A cloned instance keeps the host name of its source and gets no Traefik route.
-Set a new host name from the Settings page to make it reachable.
-A moved instance keeps its host name.
+The output of the command returns the instance name, for example `glpi1`. Then fill in the
+Settings page, or:
 
-## Users and groups
+```sh
+api-cli run module/glpi1/configure-module --data '{"host": "glpi.example.org", "lets_encrypt": false, "language": "en_GB", "user_domain": "", "admin_group": "", "ldap_sync": false, "mail_from": "", "admin_password": "Choose,a-strong1"}'
+```
 
-Domain users are created in GLPI at their first login with the Self-Service profile.
-Members of `admin_group` get the Super-Admin profile on the root entity.
-With `ldap_sync`, the `glpi-ldap-sync.timer` user unit runs `ldap:synchronize_users` once a day: names and emails are updated and users removed from the domain are disabled.
+Let's Encrypt needs a valid public domain name for `host`, pointing to the node. Set
+`lets_encrypt` to `true` only then, or the certificate request fails.
 
-## Email
+The first start installs the GLPI database, it takes about one minute. Open
+`https://glpi.example.org/` and log in as `glpi` with the password you chose.
 
-GLPI uses the cluster smarthost settings. Notifications are enabled only when the smarthost is enabled.
-The container host name is the GLPI host name, so the SMTP EHLO uses the FQDN.
+## Known limits
 
-## Upgrade
-
-The GLPI image updates the database schema at startup when its version changes.
-Back up the instance before an upgrade to a new major version, and check that installed plugins support it.
-Renovate opens the image update PRs. MariaDB stays on the 12.3 LTS branch, and GLPI major upgrades are not merged automatically.
-The About page shows the GLPI version next to the module version.
-
-## Debug
-
-Show the module environment:
-
-    runagent -m glpi1 env
-
-Run the GLPI console:
-
-    runagent -m glpi1 podman exec -ti glpi-app php /var/www/glpi/bin/console list
-
-Apply the module settings to GLPI again:
-
-    runagent -m glpi1 glpi-apply-config
-
-## Uninstall
-
-To uninstall the instance:
-
-    remove-module --no-preserve glpi1
+- One user domain per instance.
+- Domain users get Self-Service, or Super-Admin through the group. Other profiles and entities
+  are set by hand in GLPI.
+- No email without the cluster smarthost. GLPI then sends nothing.
+- The LDAP directory `ns8-<domain>` and the rule `NS8 administrators group` are rewritten at each
+  configuration. A change made to them in GLPI is lost.
+- The module does not turn on the GLPI inventory. See the agent guide.
+- A clone has no web route until you give it a new host name.
 
 ## Testing
 
-Test the module using the `test-module.sh` script:
+The Robot Framework tests in [tests/](tests/) run on a NS8 node, in one of two scenarios:
 
-    ./test-module.sh <NODE_ADDR> ghcr.io/stephdl/glpi:latest [install|update]
+- `install` installs the image under test on a clean node.
+- `update` installs the release of the stephdl forge, then moves it to the image under test with
+  `update-module`.
 
-The tests are made using [Robot Framework](https://robotframework.org/).
+Both save a computer, a ticket linked to it with a followup, and a file in the data volume, and
+read them back. The update scenario saves them before the update. It checks that the settings,
+the data and the file survive, and that the database schema matches the new GLPI release. It
+fails when the forge release ships a newer GLPI than the image under test.
 
-CI runs the suite twice. Both scenarios save a computer, a ticket linked to it with a
-followup, and a file in the data volume, and read them back. The install scenario starts from
-the image under test and reads them back at once. The update scenario saves them with the
-release published in the stephdl forge, then updates to the image under test. It checks that
-the settings, the data and the file survive, that the database schema matches the
-new GLPI release, then runs the other checks on the upgraded module. The update scenario fails
-when the forge release ships a newer GLPI than the image under test.
+Then both check the password rules, that the default `glpi` password no longer logs in, that the
+admin logs in, and that a reconfigure without password is accepted. The CI runs both scenarios.
+
+```sh
+./test-module.sh <leader address> ghcr.io/stephdl/glpi:latest [install|update]
+```
 
 ## UI translation
 
