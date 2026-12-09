@@ -1,0 +1,144 @@
+# Architecture
+
+How ns8-glpi works inside. For the daily use of the module, see the
+[admin guide](admin-guide.md).
+
+## Network
+
+```mermaid
+flowchart LR
+    B[Browser]
+    subgraph NS8["NS8 node"]
+        T["Traefik :443"]
+        LP["LDAP proxy<br/>of the node"]
+        SH["smarthost<br/>on the node or remote"]
+        subgraph Pod["rootless pod glpi, slirp4netns"]
+            G["glpi-app<br/>Apache :80"]
+            M["mariadb-app<br/>127.0.0.1:3306"]
+        end
+    end
+    B -- "https://host/" --> T -- "127.0.0.1:TCP_PORT" --> G
+    G --> M
+    G -- "accountprovider = 10.0.2.2" --> LP
+    G -- "SMTP" --> SH
+```
+
+The core gives one TCP port. The pod publishes Apache on `127.0.0.1` of the node with it, behind
+Traefik. Nothing else is open.
+
+The pod uses slirp4netns with `allow_host_loopback`: the node loopback is `10.0.2.2` inside the
+pod. The name `accountprovider` points to it, so GLPI reaches the LDAP proxy of the node. A
+smarthost on `127.0.0.1` or `localhost` of the node is reached on `10.0.2.2` too.
+
+GLPI trusts the `X-Forwarded-*` headers, since only Traefik reaches the pod. The session cookie is
+always secure, as Traefik forces HTTPS.
+
+## Components
+
+| Container | Image | Role |
+| --- | --- | --- |
+| `glpi-app` | `docker.io/glpi/glpi` | GLPI, Apache and PHP |
+| `mariadb-app` | `docker.io/mariadb`, 12.3 branch | database `glpi`, `utf8mb4` |
+
+### Systemd units
+
+`glpi.service` creates the pod, with the GLPI host name as host name. It starts
+`mariadb-app.service`, which waits for the database to answer, then `glpi-app.service`. The GLPI
+entrypoint installs the database at the first start, and updates its schema when the image
+changes. MariaDB updates its own tables with `MARIADB_AUTO_UPGRADE`.
+
+`glpi-ldap-sync.timer` runs `glpi-ldap-sync.service` daily, with a random delay up to one hour.
+It runs `ldap:synchronize_users` in `glpi-app`, only while it runs. `configure-module` turns the
+timer on or off with `ldap_sync`.
+
+### Volumes and files
+
+| Volume or file | Holds |
+| --- | --- |
+| `glpi-data` | GLPI configuration with `config_db.php` and `glpicrypt.key`, documents, marketplace plugins |
+| `mysql-data` | MariaDB data |
+| `state/secrets/mariadb.env`, `state/secrets/glpi.env` | database passwords, random at `create-module` |
+| `glpi/local_define.php` | trusted proxy and forwarded headers |
+| `glpi/php-ns8.ini` | secure session cookie |
+
+## glpi-apply-config
+
+`glpi-apply-config` pushes the module settings into GLPI. It runs at the end of
+`configure-module`, after an update, and on the `smarthost-changed` and `user-domain-changed`
+events. It does nothing while `glpi-app` is stopped. It waits up to 10 minutes for Apache to
+answer, since the first start installs the database.
+
+It writes the settings to a private env file, never on the command line, then runs
+`glpi/apply-config.php` in `glpi-app`. The PHP script runs as the GLPI system user. Each run
+converges to the same state:
+
+```mermaid
+flowchart TD
+    A["General: URL, language, sender,<br/>auto-add LDAP users, smarthost"] --> B
+    B["Local accounts: glpi password,<br/>demo accounts disabled"] --> C{"User domain<br/>in the cluster?"}
+    C -- no --> D["Disable the ns8-* directories,<br/>remove the admin rule"]
+    C -- yes --> E["Create or update<br/>the ns8-domain directory"]
+    E --> F{"Admin group<br/>found?"}
+    F -- no --> G["Remove the admin rule"]
+    F -- yes --> H["Create the GLPI group,<br/>rule NS8 administrators group"]
+```
+
+The local accounts come before LDAP: an LDAP failure must not leave the default `glpi` password
+or the demo accounts open.
+
+### Admin password
+
+`configure-module` writes a new password to `secrets/admin_password`. It never goes through the
+module environment. `glpi-apply-config` passes it to GLPI, then deletes the file and sets
+`ADMIN_PASSWORD_SET` once GLPI confirms. If GLPI is not running yet, the file waits for the next
+run. A first configuration without password is refused, so the default `glpi` password never
+stays.
+
+### LDAP directory
+
+The directory is named `ns8-<domain>`, the default one, bound with the credentials of the LDAP
+proxy, without TLS inside the node.
+
+| | Active Directory | OpenLDAP |
+| --- | --- | --- |
+| Login | `sAMAccountName` | `uid` |
+| Users | people, disabled accounts left out | `posixAccount` |
+| Sync field | `objectGUID` | none |
+| Groups | `group`, `member` | `posixGroup` |
+
+Both use the users filter of the NS8 LDAP proxy. Group membership is read from the group entries.
+GLPI disables the users removed from the directory, and enables them again when they come back.
+
+### Admin rule
+
+The rule `NS8 administrators group`, with the UUID `ns8-ldap-admin-group`, matches the
+`ns8-<domain>` directory and the GLPI group linked to the DN of `admin_group`. It gives
+Super-Admin on the root entity, recursive, as default profile. The group is resolved before the
+rule changes: a bind failure keeps the current rule.
+
+## Backup and restore
+
+Before the backup, `module-dump-state` dumps the `glpi` database to `state/glpi.sql`.
+`module-cleanup-state` deletes it after. The backup holds the dump, both secrets files and the
+`glpi-data` volume. `mysql-data` is not backed up as is.
+
+`restore-module` copies the settings back, then loads the dump in a temporary MariaDB container
+with no network, through the `docker-entrypoint-initdb.d` of the image. Then it runs
+`configure-module`, without user domain if it is not in the cluster.
+
+`clone-module` without `replace` binds the user domain and stops: the clone has no route until
+it gets a new host name. With `replace`, a move, it runs `configure-module` with the same host.
+
+## Update
+
+`update-module.d/20restart` restarts the pod on the new images, then runs `glpi-apply-config`.
+
+## Actions
+
+| Action | Does |
+| --- | --- |
+| `create-module` | random database passwords |
+| `configure-module` | validates, sets the route, the environment, the password, binds the user domain, starts the services, applies the settings |
+| `get-configuration` | reads the settings, with the user domains and the smarthost state, never the password |
+| `clone-module`, `restore-module` | copy and restore |
+| `destroy-module` | releases the user domain |
