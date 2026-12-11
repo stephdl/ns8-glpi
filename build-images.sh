@@ -17,7 +17,7 @@ reponame="glpi"
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.37.0
-glpi_image="docker.io/glpi/glpi:12.0.2"
+glpi_image="docker.io/glpi/glpi:12.0.3"
 mariadb_image="docker.io/mariadb:12.3.4"
 
 # Show the GLPI version in the About page: the module version does not tell it
