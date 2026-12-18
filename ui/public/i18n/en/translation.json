@@ -274,7 +274,9 @@
     "update_fleet_needs_deploy_title": "Package deployment is off",
     "update_fleet_needs_deploy_description": "Turn package deployment on in Settings to update every computer from GLPI. Until then, run the command on each computer.",
     "go_to_enrollment": "Go to enrollment",
-    "search_keys": "Search enrollment keys"
+    "search_keys": "Search enrollment keys",
+    "description": "Computers that sent an inventory to GLPI",
+    "silent": "Silent"
   },
   "enrollment": {
     "title": "Enrollment"

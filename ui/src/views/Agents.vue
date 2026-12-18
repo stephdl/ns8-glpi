@@ -7,6 +7,9 @@
     <cv-row>
       <cv-column class="page-title">
         <h2>{{ $t("agents.title") }}</h2>
+        <div class="title-description">
+          {{ $t("agents.description") }}
+        </div>
       </cv-column>
     </cv-row>
     <AgentUpdateModal ref="update" />
@@ -25,7 +28,7 @@
         <NsTile light>
           <div class="toolbar">
             <NsButton
-              kind="secondary"
+              kind="ghost"
               :icon="Restart20"
               :loading="loading.listAgents"
               :disabled="loading.listAgents"
@@ -115,9 +118,15 @@
                 <cv-data-table-cell>{{
                   row.remote_addr || "-"
                 }}</cv-data-table-cell>
-                <cv-data-table-cell>{{
-                  formatDateTime(row.last_contact)
-                }}</cv-data-table-cell>
+                <cv-data-table-cell>
+                  {{ formatDateTime(row.last_contact) }}
+                  <NsTag
+                    v-if="isSilent(row.last_contact)"
+                    :label="$t('agents.silent')"
+                    kind="warm-gray"
+                    size="sm"
+                  />
+                </cv-data-table-cell>
                 <cv-data-table-cell>
                   <NsTag
                     v-if="row.deploy"
@@ -227,6 +236,10 @@ export default {
     openGlpi(path) {
       const base = this.enrollment.server_url.replace(/\/$/, "");
       window.open(base + path, "_blank", "noopener");
+    },
+    // same 7 day threshold as the silent agents count of the Status page
+    isSilent(epoch) {
+      return !epoch || Date.now() / 1000 - epoch > 7 * 24 * 3600;
     },
     formatDateTime(epoch) {
       return epoch ? new Date(epoch * 1000).toLocaleString() : "-";
