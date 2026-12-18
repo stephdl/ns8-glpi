@@ -146,7 +146,7 @@ export default {
       }
       const pattern = this.versionPattern;
       const windowsScript = [
-        `$v = & "$env:ProgramFiles\\GLPI-Agent\\perl\\bin\\glpi-agent.exe" --version | Out-String`,
+        `$v = & "$env:ProgramFiles\\GLPI-Agent\\glpi-agent.bat" --version | Out-String`,
         `if ($v -match '\\${pattern}') { exit 0 }`,
         `$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodePowerShell(
           this.powershellUpdate
