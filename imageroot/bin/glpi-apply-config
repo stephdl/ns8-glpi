@@ -66,9 +66,14 @@ def extract_deploy_plugin():
         return
     if probe.returncode == 0 and probe.stdout.strip() == version:
         return
+    # Extracted aside and marked first, then moved in place: an interrupted run never leaves a
+    # plugin folder without marker, which would look installed by hand and never be repaired
+    staging = "/var/glpi/marketplace/.ns8-glpiinventory"
     with open(archive, "rb") as fp:
         subprocess.run(["podman", "exec", "-i", "glpi-app", "sh", "-c",
-            f"rm -rf {PLUGIN_DIR} && tar -xjf - -C /var/glpi/marketplace && echo {version} > {PLUGIN_DIR}/{PLUGIN_MARKER}"],
+            f"rm -rf {staging} && mkdir {staging} && tar -xjf - -C {staging} "
+            f"&& echo {version} > {staging}/glpiinventory/{PLUGIN_MARKER} "
+            f"&& rm -rf {PLUGIN_DIR} && mv {staging}/glpiinventory {PLUGIN_DIR} && rmdir {staging}"],
             stdin=fp, check=True)
     print(f"GLPI Inventory plugin {version} extracted", file=sys.stderr)
 
