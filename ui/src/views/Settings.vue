@@ -7,6 +7,9 @@
     <cv-row>
       <cv-column class="page-title">
         <h2>{{ $t("settings.title") }}</h2>
+        <div class="title-description">
+          {{ $t("settings.description") }}
+        </div>
       </cv-column>
     </cv-row>
     <cv-row v-if="error.getConfiguration">
@@ -15,6 +18,16 @@
           kind="error"
           :title="$t('action.get-configuration')"
           :description="error.getConfiguration"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="error.getStatus">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('action.get-status')"
+          :description="error.getStatus"
           :showCloseButton="false"
         />
       </cv-column>
@@ -31,29 +44,40 @@
     </cv-row>
     <cv-row>
       <cv-column>
-        <cv-tile light>
-          <cv-form @submit.prevent="configureModule">
-            <!-- web access -->
-            <h4 class="mg-bottom-md">{{ $t("settings.web_access") }}</h4>
-            <template v-if="agentsCount">
-              <NsInlineNotification
-                kind="info"
-                :title="$t('settings.host_locked_title')"
-                :description="
-                  $t('settings.host_locked_description', {
-                    count: agentsCount,
-                  })
+        <cv-form @submit.prevent="configureModule">
+          <!-- web access -->
+          <cv-tile light class="settings-section">
+            <div class="section-intro">
+              <h3>{{ $t("settings.web_access") }}</h3>
+              <p>{{ $t("settings.web_access_description") }}</p>
+            </div>
+            <div class="section-body">
+              <NsTextInput
+                :label="$t('settings.glpi_fqdn')"
+                placeholder="glpi.example.org"
+                v-model.trim="host"
+                :helper-text="
+                  isHostLocked
+                    ? $tc('settings.host_used_by_agents', agentsCount, {
+                        count: agentsCount,
+                      })
+                    : ''
                 "
-                :showCloseButton="false"
+                :invalid-message="$t(error.host)"
+                :disabled="stillLoading || isHostLocked"
                 class="maxwidth"
+                ref="host"
               />
-              <NsCheckbox
-                :label="$t('settings.host_unlock')"
-                v-model="isHostUnlocked"
-                value="hostUnlock"
+              <NsButton
+                v-if="isHostLocked"
+                type="button"
+                kind="ghost"
+                :icon="Edit20"
                 :disabled="stillLoading"
+                @click="isHostModalShown = true"
                 class="mg-bottom"
-              />
+                >{{ $t("settings.change_host") }}</NsButton
+              >
               <NsInlineNotification
                 v-if="isHostUnlocked"
                 kind="warning"
@@ -62,148 +86,22 @@
                 :showCloseButton="false"
                 class="maxwidth"
               />
-            </template>
-            <NsTextInput
-              :label="$t('settings.glpi_fqdn')"
-              placeholder="glpi.example.org"
-              v-model.trim="host"
-              class="mg-bottom"
-              :invalid-message="$t(error.host)"
-              :disabled="stillLoading || isHostLocked"
-              ref="host"
-            />
-            <NsToggle
-              value="letsEncrypt"
-              :label="core.$t('apps_lets_encrypt.request_https_certificate')"
-              v-model="isLetsEncryptEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                <div class="mg-bottom-sm">
-                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
-                </div>
-                <div class="mg-bottom-sm">
-                  <cv-link @click="goToCertificates">
-                    {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
-                  </cv-link>
-                </div>
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsInlineNotification
-              v-if="isLetsEncryptCurrentlyEnabled && !isLetsEncryptEnabled"
-              kind="warning"
-              :title="
-                core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
-              "
-              :description="
-                core.$t(
-                  'apps_lets_encrypt.lets_encrypt_disabled_warning_description',
-                  {
-                    node: status.node_ui_name
-                      ? status.node_ui_name
-                      : status.node,
-                  }
-                )
-              "
-              :showCloseButton="false"
-            />
-            <NsComboBox
-              v-model="language"
-              :title="$t('settings.language')"
-              :label="$t('settings.choose_language')"
-              :options="languageOptions"
-              :autoFilter="true"
-              :autoHighlight="true"
-              :invalid-message="$t(error.language)"
-              :disabled="stillLoading"
-              :helper-text="$t('settings.language_helper')"
-              class="mg-bottom maxwidth"
-              ref="language"
-            />
-
-            <!-- local administrator -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.admin_account") }}
-            </h4>
-            <NsInlineNotification
-              kind="info"
-              :title="$t('settings.admin_account_info_title')"
-              :description="
-                isAdminPasswordSet
-                  ? $t('settings.admin_account_info_set')
-                  : $t('settings.admin_account_info_first')
-              "
-              :showCloseButton="false"
-            />
-            <NsToggle
-              v-if="isAdminPasswordSet"
-              key="changeAdminPassword"
-              value="changeAdminPassword"
-              :label="$t('settings.change_admin_password')"
-              v-model="isChangePassword"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsPasswordInput
-              v-if="isPasswordActive"
-              key="adminPassword"
-              v-model="adminPassword"
-              :newPasswordLabel="$t('settings.admin_password')"
-              :confirmPasswordLabel="$t('settings.admin_password_confirm')"
-              :newPasswordInvalidMessage="$t(error.admin_password)"
-              :confirmPasswordInvalidMessage="$t(error.admin_password_confirm)"
-              :passwordHideLabel="core.$t('password.hide_password')"
-              :passwordShowLabel="core.$t('password.show_password')"
-              :lengthLabel="core.$t('password.long_enough')"
-              :lowercaseLabel="core.$t('password.lowercase_letter')"
-              :uppercaseLabel="core.$t('password.uppercase_letter')"
-              :numberLabel="core.$t('password.number')"
-              :symbolLabel="core.$t('password.symbol')"
-              :equalLabel="core.$t('password.equal')"
-              :focus="focusPasswordField"
-              :minLength="8"
-              :disabled="stillLoading"
-              @passwordValidation="onAdminPasswordValidation"
-              class="mg-bottom maxwidth"
-            />
-
-            <!-- authentication -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.authentication") }}
-            </h4>
-            <NsInlineNotification
-              v-if="!loading.getConfiguration && !userDomainOptions.length"
-              kind="info"
-              :title="$t('settings.no_user_domain_title')"
-              :description="$t('settings.no_user_domain_description')"
-              :actionLabel="$t('settings.go_to_domains')"
-              @action="goToDomains"
-              :showCloseButton="false"
-            />
-            <template v-else>
               <NsToggle
-                value="ldapEnabled"
-                :label="$t('settings.ldap_authentication')"
-                v-model="isLdapEnabled"
+                value="letsEncrypt"
+                :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+                v-model="isLetsEncryptEnabled"
                 :disabled="stillLoading"
                 class="mg-bottom"
               >
                 <template #tooltip>
-                  {{ $t("settings.ldap_authentication_tooltip") }}
+                  <div class="mg-bottom-sm">
+                    {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                  </div>
+                  <div class="mg-bottom-sm">
+                    <cv-link @click="goToCertificates">
+                      {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
+                    </cv-link>
+                  </div>
                 </template>
                 <template slot="text-left">{{
                   $t("settings.disabled")
@@ -212,214 +110,370 @@
                   $t("settings.enabled")
                 }}</template>
               </NsToggle>
-              <template v-if="isLdapEnabled">
-                <NsInlineNotification
-                  kind="info"
-                  :title="$t('settings.ldap_info_title')"
-                  :description="$t('settings.ldap_info_description')"
-                  :showCloseButton="false"
-                />
-                <NsComboBox
-                  v-model="userDomain"
-                  :title="$t('settings.user_domain')"
-                  :label="$t('settings.choose_user_domain')"
-                  :options="userDomainOptions"
-                  :autoFilter="true"
-                  :autoHighlight="true"
-                  :invalid-message="$t(error.user_domain)"
-                  :disabled="stillLoading"
-                  class="mg-bottom maxwidth"
-                  ref="user_domain"
-                />
-                <NsComboBox
-                  :key="adminGroupComboKey"
-                  v-model="adminGroup"
-                  :title="$t('settings.admin_group')"
-                  :label="
-                    loading.listDomainGroups
-                      ? $t('common.loading')
-                      : $t('settings.choose_admin_group')
-                  "
-                  :options="adminGroupOptions"
-                  :autoFilter="true"
-                  :autoHighlight="true"
-                  :invalid-message="$t(error.admin_group)"
-                  :helper-text="$t('settings.admin_group_helper')"
-                  :disabled="
-                    stillLoading || loading.listDomainGroups || !userDomain
-                  "
-                  class="mg-bottom maxwidth"
-                  ref="admin_group"
-                />
-                <NsInlineNotification
-                  v-if="error.listDomainGroups"
-                  kind="error"
-                  :title="$t('action.list-domain-groups')"
-                  :description="error.listDomainGroups"
-                  :showCloseButton="false"
-                />
-                <NsToggle
-                  value="ldapSync"
-                  :label="$t('settings.ldap_sync')"
-                  v-model="isLdapSyncEnabled"
-                  :disabled="stillLoading"
-                  class="mg-bottom"
-                >
-                  <template #tooltip>
-                    {{ $t("settings.ldap_sync_tooltip") }}
-                  </template>
-                  <template slot="text-left">{{
-                    $t("settings.disabled")
-                  }}</template>
-                  <template slot="text-right">{{
-                    $t("settings.enabled")
-                  }}</template>
-                </NsToggle>
-              </template>
-            </template>
-
-            <!-- notifications -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.notifications") }}
-            </h4>
-            <NsInlineNotification
-              v-if="!loading.getConfiguration && !smarthost.enabled"
-              kind="warning"
-              :title="$t('settings.smarthost_disabled_title')"
-              :description="$t('settings.smarthost_disabled_description')"
-              :actionLabel="$t('settings.go_to_smarthost')"
-              @action="goToSmarthost"
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="!loading.getConfiguration && smarthost.enabled"
-              kind="info"
-              :title="$t('settings.smarthost_enabled_title')"
-              :description="
-                $t('settings.smarthost_enabled_description', {
-                  host: smarthost.host,
-                })
-              "
-              :showCloseButton="false"
-            />
-            <NsTextInput
-              :label="$t('settings.mail_from')"
-              :placeholder="mailFromPlaceholder"
-              v-model.trim="mailFrom"
-              :helper-text="$t('settings.mail_from_helper')"
-              :invalid-message="$t(error.mail_from)"
-              :disabled="stillLoading"
-              class="mg-bottom maxwidth"
-              ref="mail_from"
-            />
-
-            <!-- agents -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.agents") }}
-            </h4>
-            <div class="bx--label">{{ $t("settings.inventory") }}</div>
-            <cv-radio-group
-              vertical
-              class="mg-bottom"
-            >
-              <cv-radio-button
-                v-for="state in ['enabled', 'disabled', 'unmanaged']"
-                :key="'inventory-' + state"
-                name="inventory"
-                :label="$t('settings.inventory_' + state)"
-                :value="state"
-                v-model="inventory"
-                :disabled="stillLoading"
-              />
-            </cv-radio-group>
-            <template v-if="inventory === 'enabled'">
-              <div class="bx--label">{{ $t("settings.inventory_auth") }}</div>
-              <cv-radio-group
-                vertical
-                class="mg-bottom"
-              >
-                <cv-radio-button
-                  v-for="auth in ['client_credentials', 'basic_auth', 'none']"
-                  :key="'auth-' + auth"
-                  name="inventory_auth"
-                  :label="$t('settings.inventory_auth_' + auth)"
-                  :value="auth"
-                  v-model="inventoryAuth"
-                  :disabled="stillLoading"
-                />
-              </cv-radio-group>
               <NsInlineNotification
-                v-if="inventoryAuth === 'none'"
+                v-if="isLetsEncryptCurrentlyEnabled && !isLetsEncryptEnabled"
                 kind="warning"
-                :title="$t('settings.inventory_auth_none_title')"
-                :description="$t('settings.inventory_auth_none_description')"
+                :title="
+                  core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
+                "
+                :description="
+                  core.$t(
+                    'apps_lets_encrypt.lets_encrypt_disabled_warning_description',
+                    {
+                      node: status.node_ui_name
+                        ? status.node_ui_name
+                        : status.node,
+                    }
+                  )
+                "
                 :showCloseButton="false"
                 class="maxwidth"
               />
-            </template>
-            <div class="bx--label">{{ $t("settings.deploy") }}</div>
-            <cv-radio-group
-              vertical
-              class="mg-bottom"
-            >
-              <cv-radio-button
-                v-for="state in ['enabled', 'disabled', 'unmanaged']"
-                :key="'deploy-' + state"
-                name="deploy"
-                :label="$t('settings.deploy_' + state)"
-                :value="state"
-                v-model="deploy"
-                :disabled="stillLoading"
-              />
-            </cv-radio-group>
-            <NsInlineNotification
-              v-if="error.deploy"
-              kind="error"
-              :title="$t('settings.deploy')"
-              :description="error.deploy"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsInlineNotification
-              v-if="deploy === 'enabled'"
-              kind="info"
-              :title="$t('settings.deploy_enabled_title')"
-              :description="$t('settings.deploy_enabled_description')"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
+              <NsInlineNotification
+                v-if="validationErrorDetails.length"
+                kind="error"
+                :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
+                :showCloseButton="false"
+                class="maxwidth"
+              >
+                <template #description>
+                  <div class="flex flex-col gap-2">
+                    <div
+                      v-for="(detail, index) in validationErrorDetails"
+                      :key="index"
+                    >
+                      {{ detail }}
+                    </div>
+                  </div>
+                </template>
+              </NsInlineNotification>
+            </div>
+          </cv-tile>
 
-            <NsInlineNotification
-              v-if="error.configureModule"
-              kind="error"
-              :title="$t('action.configure-module')"
-              :description="error.configureModule"
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="error.getStatus"
-              kind="error"
-              :title="$t('action.get-status')"
-              :description="error.getStatus"
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="validationErrorDetails.length"
-              kind="error"
-              :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
-              :showCloseButton="false"
-            >
-              <template #description>
-                <div class="flex flex-col gap-2">
-                  <div
-                    v-for="(detail, index) in validationErrorDetails"
-                    :key="index"
+          <!-- general -->
+          <cv-tile light class="settings-section">
+            <div class="section-intro">
+              <h3>{{ $t("settings.general") }}</h3>
+              <p>{{ $t("settings.general_description") }}</p>
+            </div>
+            <div class="section-body">
+              <NsComboBox
+                v-model="language"
+                :title="$t('settings.language')"
+                :label="$t('settings.choose_language')"
+                :options="languageOptions"
+                :autoFilter="true"
+                :autoHighlight="true"
+                :invalid-message="$t(error.language)"
+                :disabled="stillLoading"
+                :helper-text="$t('settings.language_helper')"
+                class="mg-bottom maxwidth"
+                ref="language"
+              />
+              <NsTextInput
+                :label="$t('settings.mail_from')"
+                :placeholder="mailFromPlaceholder"
+                v-model.trim="mailFrom"
+                :helper-text="
+                  smarthost.enabled
+                    ? $t('settings.mail_from_helper_smarthost', {
+                        host: smarthost.host,
+                      })
+                    : $t('settings.mail_from_helper')
+                "
+                :invalid-message="$t(error.mail_from)"
+                :disabled="stillLoading"
+                class="maxwidth"
+                ref="mail_from"
+              />
+              <NsInlineNotification
+                v-if="!loading.getConfiguration && !smarthost.enabled"
+                kind="warning"
+                :title="$t('settings.smarthost_disabled_title')"
+                :description="$t('settings.smarthost_disabled_description')"
+                :actionLabel="$t('settings.go_to_smarthost')"
+                @action="goToSmarthost"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </div>
+          </cv-tile>
+
+          <!-- local administrator -->
+          <cv-tile light class="settings-section">
+            <div class="section-intro">
+              <h3>{{ $t("settings.admin_account") }}</h3>
+              <p v-if="!loading.getConfiguration">
+                {{
+                  isAdminPasswordSet
+                    ? $t("settings.admin_account_info_set")
+                    : $t("settings.admin_account_info_first")
+                }}
+              </p>
+            </div>
+            <div class="section-body">
+              <div
+                v-if="isAdminPasswordSet && !isChangePassword"
+                class="mg-bottom"
+              >
+                <div class="bx--label">{{ $t("settings.admin_password") }}</div>
+                <div class="password-row">
+                  <span aria-hidden="true">••••••••</span>
+                  <NsButton
+                    type="button"
+                    kind="ghost"
+                    :icon="Password20"
+                    :disabled="stillLoading"
+                    @click="startPasswordChange"
+                    >{{ $t("settings.change_admin_password") }}</NsButton
                   >
-                    {{ detail }}
+                </div>
+              </div>
+              <template v-if="isPasswordActive">
+                <NsPasswordInput
+                  key="adminPassword"
+                  v-model="adminPassword"
+                  :newPasswordLabel="$t('settings.admin_password')"
+                  :confirmPasswordLabel="$t('settings.admin_password_confirm')"
+                  :newPasswordInvalidMessage="$t(error.admin_password)"
+                  :confirmPasswordInvalidMessage="
+                    $t(error.admin_password_confirm)
+                  "
+                  :passwordHideLabel="core.$t('password.hide_password')"
+                  :passwordShowLabel="core.$t('password.show_password')"
+                  :lengthLabel="core.$t('password.long_enough')"
+                  :lowercaseLabel="core.$t('password.lowercase_letter')"
+                  :uppercaseLabel="core.$t('password.uppercase_letter')"
+                  :numberLabel="core.$t('password.number')"
+                  :symbolLabel="core.$t('password.symbol')"
+                  :equalLabel="core.$t('password.equal')"
+                  :focus="focusPasswordField"
+                  :minLength="8"
+                  :disabled="stillLoading"
+                  @passwordValidation="onAdminPasswordValidation"
+                  class="mg-bottom maxwidth"
+                />
+                <NsButton
+                  v-if="isAdminPasswordSet"
+                  type="button"
+                  kind="ghost"
+                  :disabled="stillLoading"
+                  @click="isChangePassword = false"
+                  >{{ $t("settings.cancel_password_change") }}</NsButton
+                >
+              </template>
+            </div>
+          </cv-tile>
+
+          <!-- domain users -->
+          <cv-tile light class="settings-section">
+            <div class="section-intro">
+              <h3>{{ $t("settings.authentication") }}</h3>
+              <p>{{ $t("settings.authentication_description") }}</p>
+            </div>
+            <div class="section-body">
+              <NsInlineNotification
+                v-if="!loading.getConfiguration && !userDomainOptions.length"
+                kind="info"
+                :title="$t('settings.no_user_domain_title')"
+                :description="$t('settings.no_user_domain_description')"
+                :actionLabel="$t('settings.go_to_domains')"
+                @action="goToDomains"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <template v-else>
+                <div class="mg-bottom">
+                  <NsToggle
+                    value="ldapEnabled"
+                    :label="$t('settings.ldap_authentication')"
+                    v-model="isLdapEnabled"
+                    :disabled="stillLoading"
+                  >
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </NsToggle>
+                  <div class="bx--form__helper-text">
+                    {{ $t("settings.ldap_authentication_helper") }}
                   </div>
                 </div>
+                <template v-if="isLdapEnabled">
+                  <NsComboBox
+                    v-model="userDomain"
+                    :title="$t('settings.user_domain')"
+                    :label="$t('settings.choose_user_domain')"
+                    :options="userDomainOptions"
+                    :autoFilter="true"
+                    :autoHighlight="true"
+                    :invalid-message="$t(error.user_domain)"
+                    :helper-text="$t('settings.user_domain_helper')"
+                    :disabled="stillLoading"
+                    class="mg-bottom maxwidth"
+                    ref="user_domain"
+                  />
+                  <NsComboBox
+                    :key="adminGroupComboKey"
+                    v-model="adminGroup"
+                    :title="$t('settings.admin_group')"
+                    :label="
+                      loading.listDomainGroups
+                        ? $t('common.loading')
+                        : $t('settings.choose_admin_group')
+                    "
+                    :options="adminGroupOptions"
+                    :autoFilter="true"
+                    :autoHighlight="true"
+                    :invalid-message="$t(error.admin_group)"
+                    :helper-text="$t('settings.admin_group_helper')"
+                    :disabled="
+                      stillLoading || loading.listDomainGroups || !userDomain
+                    "
+                    class="mg-bottom maxwidth"
+                    ref="admin_group"
+                  />
+                  <NsInlineNotification
+                    v-if="error.listDomainGroups"
+                    kind="error"
+                    :title="$t('action.list-domain-groups')"
+                    :description="error.listDomainGroups"
+                    :showCloseButton="false"
+                    class="maxwidth"
+                  />
+                  <div class="mg-bottom">
+                    <NsToggle
+                      value="ldapSync"
+                      :label="$t('settings.ldap_sync')"
+                      v-model="isLdapSyncEnabled"
+                      :disabled="stillLoading"
+                    >
+                      <template slot="text-left">{{
+                        $t("settings.disabled")
+                      }}</template>
+                      <template slot="text-right">{{
+                        $t("settings.enabled")
+                      }}</template>
+                    </NsToggle>
+                    <div class="bx--form__helper-text">
+                      {{ $t("settings.ldap_sync_helper") }}
+                    </div>
+                  </div>
+                </template>
               </template>
-            </NsInlineNotification>
+            </div>
+          </cv-tile>
+
+          <!-- agents -->
+          <cv-tile light class="settings-section">
+            <div class="section-intro">
+              <h3>{{ $t("settings.agents") }}</h3>
+              <p>{{ $t("settings.agents_description") }}</p>
+              <cv-link @click="goToAppPage(instanceName, 'enrollment')">
+                {{ $t("settings.go_to_enrollment") }}
+              </cv-link>
+            </div>
+            <div class="section-body">
+              <fieldset class="mg-bottom">
+                <legend class="bx--label">
+                  {{ $t("settings.inventory") }}
+                </legend>
+                <cv-radio-group>
+                  <cv-radio-button
+                    v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                    :key="'inventory-' + state"
+                    name="inventory"
+                    :label="radioLabel(state)"
+                    :value="state"
+                    v-model="inventory"
+                    :disabled="stillLoading"
+                  />
+                </cv-radio-group>
+                <div class="bx--form__helper-text">
+                  {{ $t("settings.inventory_helper_" + inventory) }}
+                </div>
+              </fieldset>
+              <template v-if="inventory === 'enabled'">
+                <cv-select
+                  v-model="inventoryAuth"
+                  :label="$t('settings.inventory_auth')"
+                  :helper-text="
+                    $t('settings.inventory_auth_helper_' + inventoryAuth)
+                  "
+                  :disabled="stillLoading"
+                  class="mg-bottom maxwidth"
+                >
+                  <cv-select-option
+                    v-for="auth in ['client_credentials', 'basic_auth', 'none']"
+                    :key="'auth-' + auth"
+                    :value="auth"
+                    >{{
+                      $t("settings.inventory_auth_option_" + auth)
+                    }}</cv-select-option
+                  >
+                </cv-select>
+                <NsInlineNotification
+                  v-if="inventoryAuth === 'none'"
+                  kind="warning"
+                  :title="$t('settings.inventory_auth_none_title')"
+                  :description="$t('settings.inventory_auth_none_description')"
+                  :showCloseButton="false"
+                  class="maxwidth"
+                />
+              </template>
+              <fieldset class="mg-bottom">
+                <legend class="bx--label">{{ $t("settings.deploy") }}</legend>
+                <cv-radio-group>
+                  <cv-radio-button
+                    v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                    :key="'deploy-' + state"
+                    name="deploy"
+                    :label="radioLabel(state)"
+                    :value="state"
+                    v-model="deploy"
+                    :disabled="
+                      stillLoading ||
+                      (state === 'enabled' && !!deployBlockedReason)
+                    "
+                  />
+                </cv-radio-group>
+                <div class="bx--form__helper-text">
+                  {{
+                    deployBlockedReason
+                      ? $t("settings." + deployBlockedReason)
+                      : $t("settings.deploy_helper_" + deploy)
+                  }}
+                </div>
+              </fieldset>
+              <NsInlineNotification
+                v-if="error.deploy"
+                kind="error"
+                :title="$t('settings.deploy')"
+                :description="error.deploy"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsInlineNotification
+                v-if="deploy === 'enabled'"
+                kind="warning"
+                :title="$t('settings.deploy_enabled_title')"
+                :description="$t('settings.deploy_enabled_warning')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </div>
+          </cv-tile>
+
+          <NsInlineNotification
+            v-if="error.configureModule"
+            kind="error"
+            :title="$t('action.configure-module')"
+            :description="error.configureModule"
+            :showCloseButton="false"
+          />
+          <div class="save-bar">
             <NsButton
               kind="primary"
               :icon="Save20"
@@ -427,10 +481,36 @@
               :disabled="stillLoading"
               >{{ $t("settings.save") }}</NsButton
             >
-          </cv-form>
-        </cv-tile>
+          </div>
+        </cv-form>
       </cv-column>
     </cv-row>
+    <NsModal
+      size="default"
+      kind="danger"
+      :visible="isHostModalShown"
+      @modal-hidden="isHostModalShown = false"
+      @primary-click="unlockHost"
+    >
+      <template slot="title">{{ $t("settings.host_modal_title") }}</template>
+      <template slot="content">
+        <p class="mg-bottom-md">
+          {{
+            $tc("settings.host_change_cuts_agents", agentsCount, {
+              count: agentsCount,
+              host: configuredHost,
+            })
+          }}
+        </p>
+        <p>{{ $t("settings.host_modal_lets_encrypt") }}</p>
+      </template>
+      <template slot="secondary-button">{{
+        core.$t("common.cancel")
+      }}</template>
+      <template slot="primary-button">{{
+        $t("settings.change_host")
+      }}</template>
+    </NsModal>
   </cv-grid>
 </template>
 
@@ -501,6 +581,7 @@ export default {
       inventory: "unmanaged",
       agentsCount: 0,
       isHostUnlocked: false,
+      isHostModalShown: false,
       inventoryAuth: "client_credentials",
       deploy: "unmanaged",
       loading: {
@@ -581,11 +662,26 @@ export default {
         value: group,
       }));
     },
+    // the backend refuses deploy without inventory or authentication; unmanaged inventory is checked there
+    deployBlockedReason() {
+      if (this.inventory === "disabled") {
+        return "deploy_requires_inventory";
+      }
+      if (this.inventory === "enabled" && this.inventoryAuth === "none") {
+        return "deploy_requires_authentication";
+      }
+      return "";
+    },
     mailFromPlaceholder() {
       return "noreply@" + (this.host || "glpi.example.org");
     },
   },
   watch: {
+    deployBlockedReason(reason) {
+      if (reason && this.deploy === "enabled") {
+        this.deploy = "disabled";
+      }
+    },
     adminPassword() {
       this.error.admin_password = "";
       this.error.admin_password_confirm = "";
@@ -628,6 +724,22 @@ export default {
     },
     goToDomains() {
       this.core.$router.push("/domains");
+    },
+    radioLabel(state) {
+      return state === "unmanaged"
+        ? this.$t("settings.managed_in_glpi")
+        : this.$t("settings." + state);
+    },
+    unlockHost() {
+      this.isHostUnlocked = true;
+      this.isHostModalShown = false;
+      this.$nextTick(() => this.focusElement("host"));
+    },
+    startPasswordChange() {
+      this.isChangePassword = true;
+      this.$nextTick(() => {
+        this.focusPasswordField = { element: "newPassword" };
+      });
     },
     onAdminPasswordValidation(validation) {
       this.adminPasswordValidation = validation;
@@ -945,5 +1057,54 @@ export default {
 
 .maxwidth {
   max-width: 38rem;
+}
+
+.settings-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05 $spacing-09;
+  margin-bottom: $spacing-07;
+  padding: $spacing-07;
+}
+
+.section-intro {
+  flex: 1 1 15rem;
+
+  h3 {
+    margin-bottom: $spacing-03;
+  }
+
+  p {
+    margin-bottom: $spacing-03;
+    color: $text-02;
+  }
+}
+
+.section-body {
+  flex: 999 1 30rem;
+  min-width: 0;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+}
+
+.password-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+}
+
+// keep Save reachable on this long page
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: $spacing-05 $spacing-07;
+  background-color: $ui-02;
+  border-top: 1px solid $ui-03;
 }
 </style>
