@@ -28,6 +28,14 @@ function fail(string $message): never
     exit(1);
 }
 
+// GLPI timestamps are in UTC with no zone: give the UI an epoch it cannot misread
+function epoch(string $column): Glpi\DBAL\QueryExpression
+{
+    global $DB;
+
+    return new Glpi\DBAL\QueryExpression('UNIX_TIMESTAMP(' . $DB->quoteName($column) . ')', $column . '_ts');
+}
+
 function list_keys(): array
 {
     global $DB;
@@ -35,6 +43,7 @@ function list_keys(): array
     $keys = [];
     $key = new GLPIKey();
     $criteria = [
+        'SELECT' => ['id', 'name', 'identifier', 'secret', epoch('date_creation')],
         'FROM'  => OAuthClient::getTable(),
         'WHERE' => ['name' => ['LIKE', NS8_KEY_PREFIX . '%']],
         'ORDER' => 'date_creation',
@@ -45,7 +54,7 @@ function list_keys(): array
             'name'          => substr($row['name'], strlen(NS8_KEY_PREFIX)),
             'client_id'     => $row['identifier'],
             'client_secret' => $key->decrypt($row['secret']),
-            'date_creation' => (string) $row['date_creation'],
+            'date_creation' => (int) $row['date_creation_ts'],
         ];
     }
     return $keys;
@@ -140,7 +149,7 @@ function cmd_list_agents(): array
     $agents = [];
     $criteria = [
         'SELECT' => [
-            'id', 'name', 'version', 'last_contact', 'tag', 'remote_addr', 'itemtype', 'items_id',
+            'id', 'name', 'version', epoch('last_contact'), 'tag', 'remote_addr', 'itemtype', 'items_id',
             'use_module_package_deployment', 'use_module_collect_data',
         ],
         'FROM'   => Agent::getTable(),
@@ -151,7 +160,7 @@ function cmd_list_agents(): array
             'id'           => (int) $row['id'],
             'name'         => (string) $row['name'],
             'version'      => (string) $row['version'],
-            'last_contact' => (string) $row['last_contact'],
+            'last_contact' => (int) $row['last_contact_ts'],
             'tag'          => (string) $row['tag'],
             'remote_addr'  => (string) $row['remote_addr'],
             'itemtype'     => (string) $row['itemtype'],

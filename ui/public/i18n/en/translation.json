@@ -200,14 +200,13 @@
     "tag": "Agent tag",
     "tag_helper": "GLPI rules can use the tag to put computers in the right entity",
     "certificate_title": "The certificate is not from Let's Encrypt",
-    "certificate_description": "Agents refuse a certificate they cannot verify. Skip the check, or install the CA certificate on the computers and set ca-cert-file in the agent configuration.",
-    "no_ssl_check": "Skip the certificate check",
+    "certificate_description": "Agents refuse a certificate they cannot verify. Pin the fingerprint of the current certificate, or skip the check. A pinned fingerprint must be updated on the agents when the certificate changes.",
     "os_tabs": "Operating systems",
     "tab_windows": "Windows",
     "tab_linux": "Linux",
     "tab_macos": "macOS",
     "hint_windows": "Run in PowerShell as administrator.",
-    "hint_linux": "Run as a user with sudo rights. Perl is required.",
+    "hint_linux": "Run as root, for example after sudo -i. The first line installs Perl if it is missing.",
     "hint_macos": "Run in Terminal as an administrator.",
     "copy": "Copy",
     "copied": "Copied",
@@ -217,6 +216,9 @@
     "client_secret": "OAuth client secret",
     "basic_login": "User name",
     "basic_password": "Password",
-    "agent_version": "Agent version"
+    "agent_version": "Agent version",
+    "certificate_check": "Server certificate",
+    "certificate_pin": "Trust only the current certificate (fingerprint)",
+    "certificate_skip": "Skip the certificate check"
   }
 }

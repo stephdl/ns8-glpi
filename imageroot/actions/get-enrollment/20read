@@ -8,7 +8,9 @@
 import os
 import sys
 import json
+import ssl
 import socket
+import hashlib
 import agent
 import glpi_agents
 
@@ -24,6 +26,20 @@ def server_address():
             return ""
 
 
+def certificate_fingerprint(host):
+    """SHA-256 of the certificate Traefik serves for the host, in the agent ssl-fingerprint format."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=host) as tls:
+                return "sha256$" + hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest()
+    except OSError as ex:
+        print(agent.SD_WARNING + f"Cannot read the certificate of {host}: {ex}", file=sys.stderr)
+        return ""
+
+
 route = agent.get_route(os.environ["MODULE_ID"])
 result = glpi_agents.run("get-enrollment")
 result.update({
@@ -33,5 +49,6 @@ result.update({
     "deploy": os.getenv("DEPLOY", "unmanaged"),
     "agent_remote_trigger": os.getenv("AGENT_REMOTE_TRIGGER") == "True",
     "server_address": server_address(),
+    "ssl_fingerprint": certificate_fingerprint(os.environ.get("TRAEFIK_HOST", "")),
 })
 json.dump(result, fp=sys.stdout)

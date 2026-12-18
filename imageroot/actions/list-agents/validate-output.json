@@ -9,7 +9,7 @@
                     "id": 1,
                     "name": "pc-01",
                     "version": "1.22",
-                    "last_contact": "2026-12-18 16:45:00",
+                    "last_contact": 1797608700,
                     "tag": "acme",
                     "remote_addr": "192.168.1.20",
                     "itemtype": "Computer",
@@ -52,7 +52,8 @@
                         "type": "string"
                     },
                     "last_contact": {
-                        "type": "string"
+                        "type": "integer",
+                        "description": "Unix time, 0 when never"
                     },
                     "tag": {
                         "type": "string"

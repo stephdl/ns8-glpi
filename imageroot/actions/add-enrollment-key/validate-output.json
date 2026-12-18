@@ -21,7 +21,8 @@
             "type": "string"
         },
         "date_creation": {
-            "type": "string"
+            "type": "integer",
+            "description": "Unix time"
         }
     },
     "$schema": "http://json-schema.org/draft-07/schema#",
@@ -33,7 +34,7 @@
             "name": "acme",
             "client_id": "8f1c...",
             "client_secret": "c2a9...",
-            "date_creation": "2026-12-18 16:40:00"
+            "date_creation": 1797608400
         }
     ]
 }

@@ -442,13 +442,8 @@ export default {
       const base = this.enrollment.server_url.replace(/\/$/, "");
       window.open(base + path, "_blank", "noopener");
     },
-    formatDateTime(value) {
-      if (!value) {
-        return "-";
-      }
-      // GLPI dates have no time zone and a space instead of the ISO "T"
-      const date = new Date(value.replace(" ", "T"));
-      return isNaN(date.getTime()) ? value : date.toLocaleString();
+    formatDateTime(epoch) {
+      return epoch ? new Date(epoch * 1000).toLocaleString() : "-";
     },
     getEnrollment() {
       this.loading.getEnrollment = true;

@@ -32,15 +32,26 @@
           :showCloseButton="false"
           class="full-width"
         />
-        <NsToggle
+        <cv-radio-group
           v-if="!enrollment.lets_encrypt"
-          value="noSslCheck"
-          :label="$t('agents.no_ssl_check')"
-          v-model="noSslCheck"
+          :legend="$t('agents.certificate_check')"
+          vertical
+          class="certificate-choice"
         >
-          <template slot="text-left">{{ $t("settings.disabled") }}</template>
-          <template slot="text-right">{{ $t("settings.enabled") }}</template>
-        </NsToggle>
+          <cv-radio-button
+            name="certificate"
+            :label="$t('agents.certificate_pin')"
+            value="pin"
+            v-model="certificateMode"
+            :disabled="!enrollment.ssl_fingerprint"
+          />
+          <cv-radio-button
+            name="certificate"
+            :label="$t('agents.certificate_skip')"
+            value="skip"
+            v-model="certificateMode"
+          />
+        </cv-radio-group>
         <NsTabs
           :container="false"
           :aria-label="$t('agents.os_tabs')"
@@ -122,7 +133,7 @@ export default {
       enrollment: null,
       key: null,
       tag: "",
-      noSslCheck: false,
+      certificateMode: "pin",
       agentVersion: GLPI_AGENT_VERSION,
       osTabs: [
         {
@@ -173,8 +184,12 @@ export default {
         settings.push(["user", this.credentials.user]);
         settings.push(["password", this.credentials.password]);
       }
-      if (this.noSslCheck && !this.enrollment.lets_encrypt) {
-        settings.push(["no-ssl-check", "1"]);
+      if (!this.enrollment.lets_encrypt) {
+        if (this.certificateMode === "pin") {
+          settings.push(["ssl-fingerprint", this.enrollment.ssl_fingerprint]);
+        } else {
+          settings.push(["no-ssl-check", "1"]);
+        }
       }
       if (
         this.enrollment.agent_remote_trigger &&
@@ -205,7 +220,7 @@ export default {
       this.enrollment = enrollment;
       this.key = key;
       this.tag = key ? key.name : "";
-      this.noSslCheck = !enrollment.lets_encrypt;
+      this.certificateMode = enrollment.ssl_fingerprint ? "pin" : "skip";
       this.isShown = true;
     },
     hide() {
@@ -224,6 +239,7 @@ export default {
         user: "USER",
         password: "PASSWORD",
         "no-ssl-check": "NO_SSL_CHECK",
+        "ssl-fingerprint": "SSL_FINGERPRINT",
         "httpd-trust": "HTTPD_TRUST",
       };
       const args = ["'/i'", "$msi", "'/quiet'", "'RUNNOW=1'"];
@@ -244,16 +260,20 @@ export default {
       const installer = `glpi-agent-${this.agentVersion}-linux-installer.pl`;
       const options = ["--install", "--silent"];
       if (this.withDeploy) {
-        options.push("--type=all");
+        options.push("--type=deploy,collect");
       }
+      // Run as root: servers often have no sudo
       return [
+        // Minimal installs such as Rocky Linux have no Perl, the installer needs it
+        "command -v perl >/dev/null || dnf -y install perl || apt-get -y install perl",
         `curl -fsSLO ${RELEASES_URL}/${this.agentVersion}/${installer}`,
-        `sudo perl ${installer} ${options.join(" ")}`,
-        "sudo tee /etc/glpi-agent/conf.d/ns8.cfg >/dev/null <<'EOF'",
+        `perl ${installer} ${options.join(" ")}`,
+        "cat > /etc/glpi-agent/conf.d/ns8.cfg <<'EOF'",
         this.configFile,
         "EOF",
-        "sudo systemctl restart glpi-agent",
-        "sudo glpi-agent --force",
+        "chmod 600 /etc/glpi-agent/conf.d/ns8.cfg",
+        "systemctl restart glpi-agent",
+        "glpi-agent --force",
       ].join("\n");
     },
     macosCommand() {
@@ -264,6 +284,7 @@ export default {
         "sudo tee /Applications/GLPI-Agent/etc/conf.d/ns8.cfg >/dev/null <<'EOF'",
         this.configFile,
         "EOF",
+        "sudo chmod 600 /Applications/GLPI-Agent/etc/conf.d/ns8.cfg",
         "sudo launchctl kickstart -k system/com.teclib.glpi-agent",
       ].join("\n");
     },
@@ -281,6 +302,10 @@ export default {
 
 .enrollment-tabs ::v-deep .bx--tabs__nav-item {
   max-width: none;
+}
+
+.certificate-choice {
+  margin-top: $spacing-05;
 }
 
 .tag-input {

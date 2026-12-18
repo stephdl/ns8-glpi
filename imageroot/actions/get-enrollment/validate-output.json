@@ -20,14 +20,15 @@
                     "name": "acme",
                     "client_id": "8f1c...",
                     "client_secret": "c2a9...",
-                    "date_creation": "2026-12-18 16:40:00"
+                    "date_creation": 1797608400
                 }
             ],
             "deploy_plugin": {
                 "installed": false,
                 "active": false,
                 "version": ""
-            }
+            },
+            "ssl_fingerprint": "sha256$ff0798f9700169073368c7f39406ed3dc970943a798c4964c00fe50c35a1ba1e"
         }
     ],
     "type": "object",
@@ -43,7 +44,8 @@
         "basic_auth_login",
         "basic_auth_password",
         "keys",
-        "deploy_plugin"
+        "deploy_plugin",
+        "ssl_fingerprint"
     ],
     "properties": {
         "server_url": {
@@ -103,7 +105,8 @@
                         "type": "string"
                     },
                     "date_creation": {
-                        "type": "string"
+                        "type": "integer",
+                        "description": "Unix time"
                     }
                 }
             }
@@ -126,6 +129,10 @@
                     "type": "string"
                 }
             }
+        },
+        "ssl_fingerprint": {
+            "type": "string",
+            "description": "SHA-256 fingerprint of the certificate served for the host, empty when it cannot be read"
         }
     }
 }
