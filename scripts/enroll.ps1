@@ -93,7 +93,8 @@ if ($log -match "New inventory") {
     return
 }
 Write-Host $log
-if ($log -match "401") { throw "GLPI refused the credentials: the key was removed or its secret regenerated" }
+# The HTTP status with its reason: a bare number may be a size or an ID in the log
+if ($log -match "401 Unauthorized|Authorization header required|Wrong login or password") { throw "GLPI refused the credentials: the key was removed or its secret regenerated" }
 if ($log -match "certificate verify failed") { throw "the GLPI certificate changed: run the new command of the Agents page" }
-if ($log -match "403") { throw "the inventory is disabled in GLPI" }
+if ($log -match "403 Forbidden|Inventory is disabled") { throw "the inventory is disabled in GLPI" }
 throw "the first inventory failed"

@@ -130,11 +130,12 @@ if grep -q "New inventory" "$log"; then
     exit 0
 fi
 grep -E "\[error\]" "$log" >&2 || tail -5 "$log" >&2
-if grep -q "401" "$log"; then
+# The HTTP status with its reason: a bare number may be a size or an ID in the log
+if grep -qE "401 Unauthorized|Authorization header required|Wrong login or password" "$log"; then
     fail "GLPI refused the credentials: the key was removed or its secret regenerated"
 elif grep -q "certificate verify failed" "$log"; then
     fail "the GLPI certificate changed: run the new command of the Agents page"
-elif grep -q "403" "$log"; then
+elif grep -qE "403 Forbidden|Inventory is disabled" "$log"; then
     fail "the inventory is disabled in GLPI"
 fi
 fail "the first inventory failed"
