@@ -10,6 +10,12 @@ ${TEST_HOST}         glpi.ns8-ci.test
 ${GLPI_PASSWORD}     Ns8,Glpi-Test1
 ${BASE_CONFIG}       "host":"${TEST_HOST}","lets_encrypt":false,"user_domain":"","admin_group":"","ldap_sync":false,"mail_from":"","language":"en_GB"
 ${SCENARIO}          install
+# A real GLPI Agent: installed in this version, then updated to the next one
+${AGENT_OLD}         1.20
+${AGENT_NEW}         1.21
+${READER_PASSWORD}   Ci,Reader-2026
+# The inventory settings an admin made by hand in GLPI before this module managed them
+${HAND_INVENTORY}    ["enabled_inventory", "auth_required", "basic_auth_login", "import_volume"]
 # Boots the GLPI kernel in glpi-app, so the tests use its own classes. Single quotes stay out of the PHP code.
 ${GLPI_PHP}          podman exec glpi-app php -d display_errors=stderr -r 'require "/var/www/glpi/vendor/autoload.php"; (new Glpi\\Kernel\\Kernel())->boot();
 # The rows the tests read back, written as the glpi super-admin through GLPI classes like the UI does
@@ -71,6 +77,25 @@ Agent contact
     ...    curl -sk --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ ${headers} -H 'Content-Type: application/json' -H 'GLPI-Agent-ID: 3a1c2f9e-0000-4000-8000-000000000001' -d '{"action":"contact","deviceid":"ci-agent-2026","name":"GLPI-Agent_v1.21","installed-tasks":["inventory"],"enabled-tasks":["inventory"]}' -w " \%{http_code}"
     RETURN    ${output}
 
+Inventory settings in GLPI
+    ${output} =    GLPI php    echo json_encode(array_intersect_key(Config::getConfigurationValues("inventory"), array_flip(${HAND_INVENTORY})));
+    &{settings} =    Evaluate    json.loads($output)    modules=json
+    RETURN    ${settings}
+
+Reader request
+    [Arguments]    ${token}    ${action}
+    ${code} =    Execute Command
+    ...    curl -sk -o /dev/null -w "\%{http_code}" https://127.0.0.1/cluster-admin/api/module/${module_id}/tasks -H 'Authorization: Bearer ${token}' -H 'Content-Type: application/json' -d '{"action":"${action}","data":{"id":1},"extra":{}}'
+    RETURN    ${code}
+
+Agent seen with tag
+    [Arguments]    ${tag}    ${version}
+    ${agents} =    Run task    module/${module_id}/list-agents    {}
+    # Robot variables are not visible inside a lambda body: default arguments read them outside it
+    ${found} =    Evaluate    list(filter(lambda a, t=$tag, v=$version + "-": a["tag"] == t and a["version"].startswith(v), $agents["agents"]))
+    Should Not Be Empty    ${found}    no agent with tag ${tag} in version ${version}
+    RETURN    ${found}[0]
+
 *** Test Cases ***
 Check if glpi is installed correctly
     # The update scenario starts from the release published in the stephdl forge,
@@ -130,6 +155,13 @@ Fill glpi with data
     ${image} =    Execute Command    runagent -m ${module_id} printenv GLPI_IMAGE
     Set Suite Variable    ${glpi_image_before}    ${image}
 
+Set the inventory by hand in GLPI
+    # Before the module managed the inventory, an admin may have turned it on in GLPI
+    Skip If    '${SCENARIO}' != 'update'    only an instance installed before these settings can have them
+    GLPI php    Config::setConfigurationValues("inventory", ["enabled_inventory" => 1, "auth_required" => "basic_auth", "basic_auth_login" => "ci-manual", "basic_auth_password" => (new GLPIKey())->encrypt("Ci-Manual-1"), "import_volume" => 0]);
+    ${settings} =    Inventory settings in GLPI
+    Set Suite Variable    ${hand_inventory}    ${settings}
+
 Update glpi to the image under test
     Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
     ${rc} =    Execute Command
@@ -152,6 +184,14 @@ Check the settings survive the update
     # Robot variables are not visible inside a comprehension body: map() reads them outside it
     ${changed} =    Evaluate    [k for k, old, new in zip($config_before.keys(), $config_before.values(), map($config.get, $config_before)) if old != new]
     Should Be Empty    ${changed}
+
+Check the inventory set by hand survives the update
+    Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
+    # An updated instance is unmanaged: the module must not touch what the admin set in GLPI
+    ${settings} =    Inventory settings in GLPI
+    Should Be Equal    ${settings}    ${hand_inventory}
+    Should Be Equal    ${settings['auth_required']}    basic_auth
+    Should Be Equal    ${settings['basic_auth_login']}    ci-manual
 
 Check the data is still there
     # Right after the writes in the install scenario, after the update in the other one
@@ -304,6 +344,87 @@ Check deploy installs the GLPI Inventory plugin
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
     Should Be True    ${enrollment['deploy_plugin']['installed']}
     Should Not Be True    ${enrollment['deploy_plugin']['active']}
+
+Check a reader cannot get agent secrets
+    # NS8 gives every get-*, list-*, show-* and read-* action to the reader role
+    ${hash} =    Evaluate    hashlib.sha256($READER_PASSWORD.encode()).hexdigest()    modules=hashlib
+    Run task    cluster/add-user    {"user":"cireader","password_hash":"${hash}","set":{},"grant":[{"role":"reader","on":"module/${module_id}"}]}
+    ${token} =    Execute Command
+    ...    curl -sk https://127.0.0.1/cluster-admin/api/login -H 'Content-Type: application/json' -d '{"username":"cireader","password":"${READER_PASSWORD}"}' | python3 -c 'import sys, json; print(json.load(sys.stdin)["token"])'
+    ${code} =    Reader request    ${token}    get-enrollment
+    Should Be Equal    ${code}    201
+    ${code} =    Reader request    ${token}    regenerate-agent-credentials
+    Should Be Equal    ${code}    403
+    ${code} =    Reader request    ${token}    add-enrollment-key
+    Should Be Equal    ${code}    403
+    [Teardown]    Run task    cluster/remove-user    {"user":"cireader"}
+
+Check the settings load while GLPI is stopped
+    # Settings must stay usable to fix GLPI: the agent count falls back to 0
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop glpi-app.service
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    Should Be Equal As Integers    ${config['agents_count']}    0
+    [Teardown]    Run Keywords
+    ...    Execute Command    runagent -m ${module_id} systemctl --user start glpi-app.service
+    ...    AND    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+
+Check a real GLPI Agent enrolls and runs a deploy job
+    # The install command of the Enrollment page, with the enrollment script of this build
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"client_credentials","deploy":"enabled"}
+    ${key} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci-real"}
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    Execute Command    grep -q ' ${TEST_HOST}$' /etc/hosts || echo '127.0.0.1 ${TEST_HOST}' >> /etc/hosts
+    ${output}  ${rc} =    Execute Command
+    ...    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | GLPI_AGENT_SECRET='${key['client_secret']}' sh -s -- --server 'https://${TEST_HOST}/plugins/glpiinventory/' --client-id '${key['client_id']}' --tag ci-real --fingerprint '${enrollment['ssl_fingerprint']}' --httpd-trust 127.0.0.1 --version ${AGENT_OLD} --deploy
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    Should Contain    ${output}    GLPI Agent ${AGENT_OLD} is linked to
+    ${agent} =    Agent seen with tag    ci-real    ${AGENT_OLD}
+    Should Be True    ${agent['deploy']}
+    Set Suite Variable    ${real_agent}    ${agent}
+    # A package that leaves a file, sent to this computer only
+    GLPI php    $json = json_encode(["jobs" => ["checks" => [], "associatedFiles" => [], "actions" => [["cmd" => ["exec" => "touch /tmp/ns8-ci-deploy", "name" => "ci", "logLineLimit" => "10", "retChecks" => [["type" => "okCode", "values" => ["0"]]]]]], "userinteractions" => []], "associatedFiles" => []]); \Session::callAsSystem(function () use ($json) { $p = (new PluginGlpiinventoryDeployPackage())->add(["entities_id" => 0, "name" => "ci-deploy", "is_recursive" => 1, "json" => $json]); $t = (new PluginGlpiinventoryTask())->add(["entities_id" => 0, "name" => "ci-deploy", "is_active" => 1]); (new PluginGlpiinventoryTaskjob())->add(["plugin_glpiinventory_tasks_id" => $t, "entities_id" => 0, "name" => "ci-deploy", "method" => "deployinstall", "targets" => json_encode([["PluginGlpiinventoryDeployPackage" => (string) $p]]), "actors" => json_encode([["Computer" => "${agent['items_id']}"]])]); PluginGlpiinventoryTask::cronTaskscheduler(); });
+    ${rc} =    Execute Command    rm -f /tmp/ns8-ci-deploy; glpi-agent --force --tasks=deploy; test -f /tmp/ns8-ci-deploy
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0    the deploy job left no file
+
+Check a real GLPI Agent updates and keeps its settings
+    ${before} =    Execute Command    sha256sum /etc/glpi-agent/conf.d/ns8.cfg
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    # The update command of the Agents page needs no secret
+    ${output}  ${rc} =    Execute Command
+    ...    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update --version ${AGENT_NEW}
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    Should Contain    ${output}    GLPI Agent updated from ${AGENT_OLD} to ${AGENT_NEW}
+    ${after} =    Execute Command    sha256sum /etc/glpi-agent/conf.d/ns8.cfg
+    Should Be Equal    ${before}    ${after}
+    Agent seen with tag    ci-real    ${AGENT_NEW}
+    # A second run finds the version there and does nothing
+    ${output} =    Execute Command    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update --version ${AGENT_NEW}
+    Should Contain    ${output}    GLPI Agent ${AGENT_NEW} is already installed
+
+Check a plugin installed by hand is never replaced
+    # Without the NS8 marker, the plugin folder belongs to the admin
+    ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app sh -c 'rm -f /var/glpi/marketplace/glpiinventory/.ns8-version && touch /var/glpi/marketplace/glpiinventory/ci-hand-made'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"deploy":"enabled"}
+    ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app sh -c 'test -f /var/glpi/marketplace/glpiinventory/ci-hand-made && test ! -e /var/glpi/marketplace/glpiinventory/.ns8-version'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0    the plugin installed by hand was replaced
+
+Check an instance from before these settings stays unmanaged
+    # An updated, restored or cloned instance has a host but no agent settings yet
+    ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import agent; [agent.unset_env(k) for k in ("INVENTORY", "INVENTORY_AUTH", "DEPLOY")]'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG}}
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    Should Be Equal    ${config['inventory']}    unmanaged
+    Should Be Equal    ${config['deploy']}    unmanaged
 
 Take screenshots
     [Tags]    ui
