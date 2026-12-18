@@ -213,7 +213,7 @@
             :title="healthReady ? String(health.agents.total) : '-'"
             :description="
               healthReady
-                ? $t('status.agents_description', health.agents)
+                ? $t('status.agents_seen', health.agents)
                 : $t('status.agents')
             "
             :icon="Laptop32"
@@ -238,7 +238,9 @@
           <NsInfoCard
             light
             :title="healthReady ? inventoryTitle : '-'"
-            :description="healthReady ? inventoryDescription : $t('status.inventory')"
+            :description="
+              healthReady ? inventoryDescription : $t('status.inventory')
+            "
             :icon="InventoryManagement32"
             :loading="loading.getHealth"
             class="min-height-card"
@@ -246,19 +248,15 @@
           <!-- notifications -->
           <NsInfoCard
             light
-            :title="
-              healthReady
-                ? $tc('status.emails_queued', health.notifications.queued, {
-                    count: health.notifications.queued,
-                  })
-                : '-'
-            "
+            :title="healthReady ? String(health.notifications.queued) : '-'"
             :description="
-              healthReady
-                ? $tc('status.emails_failing', health.notifications.failing, {
-                    count: health.notifications.failing,
-                  })
-                : $t('status.notifications')
+              healthReady && health.notifications.failing
+                ? $tc(
+                    'status.emails_waiting_failing',
+                    health.notifications.failing,
+                    { count: health.notifications.failing }
+                  )
+                : $t('status.emails_waiting')
             "
             :icon="Email32"
             :loading="loading.getHealth"
@@ -601,18 +599,17 @@ export default {
     },
     inventoryDescription() {
       const h = this.health;
-      const managed =
+      const parts = [
         h.inventory === "unmanaged"
-          ? this.$t("status.inventory_managed_in_glpi")
-          : this.$t("status.inventory");
+          ? this.$t("status.inventory_auth_managed_in_glpi")
+          : this.$t("status.inventory"),
+      ];
       if (h.deploy_plugin.active) {
-        return (
-          managed +
-          ". " +
+        parts.push(
           this.$t("status.deploy_active", { version: h.deploy_plugin.version })
         );
       }
-      return managed;
+      return parts.join(". ");
     },
     cronTitle() {
       const last = this.health.cron.last_run;
@@ -620,7 +617,7 @@ export default {
         return this.$t("status.cron_never");
       }
       const minutes = Math.max(0, Math.round((Date.now() / 1000 - last) / 60));
-      return this.$tc("status.cron_last_run", minutes, { minutes });
+      return this.$tc("status.cron_ago", minutes, { minutes });
     },
     outdatedAgents() {
       const versions = (this.health && this.health.agent_versions) || {};
