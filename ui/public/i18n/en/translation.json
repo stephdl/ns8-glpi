@@ -34,7 +34,6 @@
     "search_volumes": "Search volumes",
     "glpi_health": "GLPI health",
     "agents": "Agents",
-    "agents_description": "Agents: {active_1d} seen today, {silent_7d} silent for 7 days",
     "go_to_agents": "Go to agents",
     "inventory": "Agent authentication",
     "inventory_off": "Inventory disabled",
@@ -42,14 +41,10 @@
     "inventory_auth_basic_auth": "Shared login",
     "inventory_auth_none": "No authentication",
     "inventory_auth_unset": "Authentication not set",
-    "inventory_managed_in_glpi": "Inventory managed in GLPI",
     "deploy_active": "Deploy with GLPI Inventory {version}",
     "notifications": "Email notifications",
-    "emails_queued": "No email waiting | 1 email waiting | {count} emails waiting",
-    "emails_failing": "No sending failure | 1 email failed to send | {count} emails failed to send",
     "cron_description": "GLPI automatic actions",
     "cron_never": "Never run",
-    "cron_last_run": "Ran less than a minute ago | Ran 1 minute ago | Ran {minutes} minutes ago",
     "cron_failed": "Failed: {tasks}",
     "warning_no_auth_title": "Agents do not authenticate",
     "warning_no_auth_description": "Anyone who reaches the host name can send computers to GLPI. Pick an authentication in Settings.",
@@ -62,7 +57,12 @@
     "warning_cron_stopped_title": "GLPI automatic actions are not running",
     "warning_cron_stopped_description": "Emails, deploy jobs and cleanups wait until they run again. Restart the application.",
     "warning_outdated_agents_title": "Outdated agents",
-    "warning_outdated_agents_description": "{outdated} agents run an older GLPI Agent than the install commands. The Agents page gives the update commands."
+    "warning_outdated_agents_description": "{outdated} agents run an older GLPI Agent than the install commands. The Agents page gives the update commands.",
+    "emails_waiting": "Emails waiting to be sent",
+    "emails_waiting_failing": "Emails waiting. 1 failed to send | Emails waiting. {count} failed to send",
+    "inventory_auth_managed_in_glpi": "Agent authentication, managed in GLPI",
+    "cron_ago": "Less than 1 min ago | 1 min ago | {minutes} min ago",
+    "agents_seen": "Agents: {active_1d} seen today, {silent_7d} silent"
   },
   "settings": {
     "title": "Settings",
@@ -274,7 +274,7 @@
     "ssl_fingerprint": "Pinned certificates",
     "outdated": "Outdated",
     "update_agents": "Update agents",
-    "update_agents_count": "Update agents ({count} outdated)",
+    "update_outdated": "Update 1 agent | Update {count} agents",
     "update_title": "Update the agents",
     "update_intro": "The install commands give GLPI Agent {version}. {count} agents run an older version. An update keeps their key, tag and settings.",
     "update_one_title": "One computer",
@@ -284,9 +284,15 @@
     "update_fleet_needs_deploy_title": "Package deployment is off",
     "update_fleet_needs_deploy_description": "Turn package deployment on in Settings to update every computer from GLPI. Until then, run the command on each computer.",
     "go_to_enrollment": "Go to enrollment",
-    "search_keys": "Search enrollment keys"
+    "search_keys": "Search enrollment keys",
+    "description": "Computers that sent an inventory to GLPI",
+    "silent": "Silent"
   },
   "enrollment": {
-    "title": "Enrollment"
+    "title": "Enrollment",
+    "description": "Install GLPI Agent on computers so they send their inventory to GLPI",
+    "keys_title": "Enrollment keys",
+    "commands_title": "Install commands",
+    "show_commands": "Show install commands"
   }
 }

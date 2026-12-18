@@ -5,8 +5,25 @@
 <template>
   <cv-grid fullWidth>
     <cv-row>
-      <cv-column class="page-title">
+      <cv-column :md="4" :xlg="10" class="page-title">
         <h2>{{ $t("agents.title") }}</h2>
+        <div class="title-description">
+          {{ $t("agents.description") }}
+        </div>
+      </cv-column>
+      <cv-column :md="4" :xlg="6">
+        <div class="page-toolbar">
+          <NsButton
+            kind="secondary"
+            size="field"
+            :icon="Restart20"
+            :loading="loading.listAgents"
+            :disabled="loading.listAgents"
+            @click="refresh"
+            class="page-toolbar-item"
+            >{{ $t("agents.refresh") }}</NsButton
+          >
+        </div>
       </cv-column>
     </cv-row>
     <AgentUpdateModal ref="update" />
@@ -25,21 +42,15 @@
         <NsTile light>
           <div class="toolbar">
             <NsButton
-              kind="secondary"
-              :icon="Restart20"
-              :loading="loading.listAgents"
-              :disabled="loading.listAgents"
-              @click="refresh"
-              >{{ $t("agents.refresh") }}</NsButton
-            >
-            <NsButton
-              kind="tertiary"
+              :kind="outdatedCount ? 'primary' : 'secondary'"
               :icon="Upgrade20"
               :disabled="!enrollment"
               @click="$refs.update.show(enrollment, outdatedCount)"
               >{{
                 outdatedCount
-                  ? $t("agents.update_agents_count", { count: outdatedCount })
+                  ? $tc("agents.update_outdated", outdatedCount, {
+                      count: outdatedCount,
+                    })
                   : $t("agents.update_agents")
               }}</NsButton
             >
@@ -115,9 +126,15 @@
                 <cv-data-table-cell>{{
                   row.remote_addr || "-"
                 }}</cv-data-table-cell>
-                <cv-data-table-cell>{{
-                  formatDateTime(row.last_contact)
-                }}</cv-data-table-cell>
+                <cv-data-table-cell>
+                  {{ formatDateTime(row.last_contact) }}
+                  <NsTag
+                    v-if="isSilent(row.last_contact)"
+                    :label="$t('agents.silent')"
+                    kind="warm-gray"
+                    size="sm"
+                  />
+                </cv-data-table-cell>
                 <cv-data-table-cell>
                   <NsTag
                     v-if="row.deploy"
@@ -227,6 +244,10 @@ export default {
     openGlpi(path) {
       const base = this.enrollment.server_url.replace(/\/$/, "");
       window.open(base + path, "_blank", "noopener");
+    },
+    // same 7 day threshold as the silent agents count of the Status page
+    isSilent(epoch) {
+      return !epoch || Date.now() / 1000 - epoch > 7 * 24 * 3600;
     },
     formatDateTime(epoch) {
       return epoch ? new Date(epoch * 1000).toLocaleString() : "-";

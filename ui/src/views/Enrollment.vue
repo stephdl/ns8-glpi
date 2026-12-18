@@ -7,6 +7,9 @@
     <cv-row>
       <cv-column class="page-title">
         <h2>{{ $t("enrollment.title") }}</h2>
+        <div class="title-description">
+          {{ $t("enrollment.description") }}
+        </div>
       </cv-column>
     </cv-row>
     <AgentEnrollmentModal ref="enrollment" />
@@ -42,22 +45,6 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="enrollment && enrollment.deploy_plugin.active">
-      <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('agents.deploy_active_title')"
-          :description="
-            $t('agents.deploy_active_description', {
-              version: enrollment.deploy_plugin.version,
-            })
-          "
-          :actionLabel="$t('agents.open_packages')"
-          @action="openGlpi('/plugins/glpiinventory/front/deploypackage.php')"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
     <cv-row>
       <cv-column>
         <NsTile light>
@@ -67,6 +54,7 @@
             :line-count="3"
           />
           <template v-else-if="enrollment && usesKeys">
+            <h4 class="mg-bottom-sm">{{ $t("enrollment.keys_title") }}</h4>
             <p class="mg-bottom-md">{{ $t("agents.keys_description") }}</p>
             <div class="toolbar">
               <NsButton kind="primary" :icon="Add20" @click="showAddKeyModal">{{
@@ -156,6 +144,9 @@
             </NsDataTable>
           </template>
           <template v-else-if="enrollment">
+            <h4 class="mg-bottom-sm">
+              {{ $t("enrollment.commands_title") }}
+            </h4>
             <p class="mg-bottom-md">
               {{
                 enrollment.auth_required === "basic_auth"
@@ -165,12 +156,31 @@
             </p>
             <NsButton
               kind="primary"
-              :icon="Launch20"
               :disabled="!enrollment.inventory_enabled"
               @click="showCommands(null)"
-              >{{ $t("agents.show_commands") }}</NsButton
+              >{{ $t("enrollment.show_commands") }}</NsButton
             >
           </template>
+        </NsTile>
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="enrollment && enrollment.deploy_plugin.active">
+      <cv-column>
+        <NsTile light>
+          <h4 class="mg-bottom-sm">{{ $t("agents.deploy_active_title") }}</h4>
+          <p class="mg-bottom-md">
+            {{
+              $t("agents.deploy_active_description", {
+                version: enrollment.deploy_plugin.version,
+              })
+            }}
+          </p>
+          <NsButton
+            kind="ghost"
+            :icon="Launch20"
+            @click="openGlpi('/plugins/glpiinventory/front/deploypackage.php')"
+            >{{ $t("agents.open_packages") }}</NsButton
+          >
         </NsTile>
       </cv-column>
     </cv-row>

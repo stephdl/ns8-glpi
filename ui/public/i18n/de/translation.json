@@ -34,7 +34,6 @@
     "search_volumes": "Volumes suchen",
     "glpi_health": "GLPI-Zustand",
     "agents": "Agenten",
-    "agents_description": "Agenten: {active_1d} heute gesehen, {silent_7d} seit 7 Tagen still",
     "go_to_agents": "Zu den Agenten",
     "inventory": "Authentifizierung der Agenten",
     "inventory_off": "Inventarisierung deaktiviert",
@@ -42,14 +41,10 @@
     "inventory_auth_basic_auth": "Gemeinsame Anmeldung",
     "inventory_auth_none": "Keine Authentifizierung",
     "inventory_auth_unset": "Authentifizierung nicht festgelegt",
-    "inventory_managed_in_glpi": "Inventarisierung in GLPI verwaltet",
     "deploy_active": "Verteilung mit GLPI Inventory {version}",
     "notifications": "E-Mail-Benachrichtigungen",
-    "emails_queued": "Keine E-Mail wartet | 1 E-Mail wartet | {count} E-Mails warten",
-    "emails_failing": "Kein Sendefehler | 1 E-Mail konnte nicht gesendet werden | {count} E-Mails konnten nicht gesendet werden",
     "cron_description": "Automatische Aktionen von GLPI",
     "cron_never": "Nie ausgeführt",
-    "cron_last_run": "Vor weniger als einer Minute ausgeführt | Vor 1 Minute ausgeführt | Vor {minutes} Minuten ausgeführt",
     "cron_failed": "Fehlgeschlagen: {tasks}",
     "warning_no_auth_title": "Agenten authentifizieren sich nicht",
     "warning_no_auth_description": "Jeder, der den Hostnamen erreicht, kann Computer an GLPI senden. Wählen Sie in den Einstellungen eine Authentifizierung.",
@@ -62,7 +57,12 @@
     "warning_cron_stopped_title": "Die automatischen Aktionen von GLPI laufen nicht",
     "warning_cron_stopped_description": "E-Mails, Verteilungsaufträge und Bereinigungen warten, bis sie wieder laufen. Starten Sie die Anwendung neu.",
     "warning_outdated_agents_title": "Veraltete Agenten",
-    "warning_outdated_agents_description": "{outdated} Agenten verwenden einen älteren GLPI Agent als die Installationsbefehle. Die Seite Agenten enthält die Aktualisierungsbefehle."
+    "warning_outdated_agents_description": "{outdated} Agenten verwenden einen älteren GLPI Agent als die Installationsbefehle. Die Seite Agenten enthält die Aktualisierungsbefehle.",
+    "emails_waiting": "E-Mails warten auf den Versand",
+    "emails_waiting_failing": "E-Mails warten. 1 konnte nicht gesendet werden | E-Mails warten. {count} konnten nicht gesendet werden",
+    "inventory_auth_managed_in_glpi": "Authentifizierung der Agenten, in GLPI verwaltet",
+    "cron_ago": "Vor weniger als 1 Min. | Vor 1 Min. | Vor {minutes} Min.",
+    "agents_seen": "Agenten: {active_1d} heute gesehen, {silent_7d} still"
   },
   "settings": {
     "title": "Einstellungen",
@@ -245,6 +245,9 @@
     "enrollment_secret_description": "Geben Sie sie nur an die Personen weiter, die die Agenten installieren. Kopieren Sie sie jetzt: das Geheimnis wird nicht mehr angezeigt, nur eine Neuerzeugung liefert ein neues.",
     "tag": "Tag des Agenten",
     "tag_helper": "GLPI-Regeln können das Tag nutzen, um Computer der richtigen Einheit zuzuordnen",
+    "httpd_trust": "Adresse, die ein Inventar anfordern darf",
+    "httpd_trust_helper": "Die Adresse, von der GLPI kommt, wenn es den Agenten auf Port 62354 kontaktiert. Ein DNS-Name ist am besten: Der Agent löst ihn jede Minute neu auf. Hinter einem Router oder in einer Cloud geben Sie den Namen der öffentlichen Adresse dieses Servers an. IP-Adressen und Netze wie 10.0.0.0/24 funktionieren auch, durch Kommas getrennt. Erkannte Adresse dieses Servers: {address}",
+    "httpd_trust_invalid": "Verwenden Sie Namen, IP-Adressen oder Netze, durch Kommas getrennt",
     "os_tabs": "Betriebssysteme",
     "tab_windows": "Windows",
     "tab_linux": "Linux",
@@ -254,7 +257,7 @@
     "hint_macos": "Im Terminal ausführen. sudo fragt nach dem Administratorpasswort.",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "details_intro": "Um einen Agenten von Hand zu konfigurieren. Der Agent lauscht außerdem auf Port 62354, nur für diesen Server: öffnen Sie diesen Port auf dem Computer, um ein Inventar aus GLPI anzufordern.",
+    "details_intro": "Zur manuellen Konfiguration eines Agenten. Der Agent lauscht auch auf Port 62354, nur für die erlaubte Adresse: Öffnen Sie diesen Port auf dem Computer, um ein Inventar von GLPI anzufordern.",
     "server_url": "Server",
     "client_id": "OAuth-Client-ID",
     "client_secret": "OAuth-Client-Geheimnis",
@@ -271,7 +274,7 @@
     "ssl_fingerprint": "Angeheftete Zertifikate",
     "outdated": "Veraltet",
     "update_agents": "Agenten aktualisieren",
-    "update_agents_count": "Agenten aktualisieren ({count} veraltet)",
+    "update_outdated": "1 Agenten aktualisieren | {count} Agenten aktualisieren",
     "update_title": "Agenten aktualisieren",
     "update_intro": "Die Installationsbefehle liefern GLPI Agent {version}. {count} Agenten verwenden eine ältere Version. Eine Aktualisierung behält Schlüssel, Tag und Einstellungen.",
     "update_one_title": "Ein Computer",
@@ -281,9 +284,15 @@
     "update_fleet_needs_deploy_title": "Die Paketverteilung ist ausgeschaltet",
     "update_fleet_needs_deploy_description": "Schalten Sie die Paketverteilung in den Einstellungen ein, um alle Computer aus GLPI zu aktualisieren. Bis dahin führen Sie den Befehl auf jedem Computer aus.",
     "go_to_enrollment": "Zur Registrierung",
-    "search_keys": "Registrierungsschlüssel suchen"
+    "search_keys": "Registrierungsschlüssel suchen",
+    "description": "Computer, die ein Inventar an GLPI gesendet haben",
+    "silent": "Still"
   },
   "enrollment": {
-    "title": "Registrierung"
+    "title": "Registrierung",
+    "description": "Installieren Sie GLPI Agent auf den Computern, damit sie ihr Inventar an GLPI senden",
+    "keys_title": "Registrierungsschlüssel",
+    "commands_title": "Installationsbefehle",
+    "show_commands": "Installationsbefehle anzeigen"
   }
 }

@@ -34,7 +34,6 @@
     "search_volumes": "Procurar volumes",
     "glpi_health": "Estado do GLPI",
     "agents": "Agentes",
-    "agents_description": "Agentes: {active_1d} vistos hoje, {silent_7d} sem atividade há 7 dias",
     "go_to_agents": "Ir para os agentes",
     "inventory": "Autenticação dos agentes",
     "inventory_off": "Inventário desativado",
@@ -42,14 +41,10 @@
     "inventory_auth_basic_auth": "Credencial partilhada",
     "inventory_auth_none": "Sem autenticação",
     "inventory_auth_unset": "Autenticação não definida",
-    "inventory_managed_in_glpi": "Inventário gerido no GLPI",
     "deploy_active": "Implementação com GLPI Inventory {version}",
     "notifications": "Notificações por email",
-    "emails_queued": "Nenhum email em espera | 1 email em espera | {count} emails em espera",
-    "emails_failing": "Nenhuma falha de envio | 1 email não foi enviado | {count} emails não foram enviados",
     "cron_description": "Ações automáticas do GLPI",
     "cron_never": "Nunca executadas",
-    "cron_last_run": "Executadas há menos de um minuto | Executadas há 1 minuto | Executadas há {minutes} minutos",
     "cron_failed": "Com falha: {tasks}",
     "warning_no_auth_title": "Os agentes não se autenticam",
     "warning_no_auth_description": "Qualquer pessoa que alcance o nome do anfitrião pode enviar computadores para o GLPI. Escolha uma autenticação nas definições.",
@@ -62,7 +57,12 @@
     "warning_cron_stopped_title": "As ações automáticas do GLPI não estão a correr",
     "warning_cron_stopped_description": "Os emails, as tarefas de implementação e as limpezas aguardam até voltarem a correr. Reinicie a aplicação.",
     "warning_outdated_agents_title": "Agentes desatualizados",
-    "warning_outdated_agents_description": "{outdated} agentes usam um GLPI Agent mais antigo do que o dos comandos de instalação. A página Agentes fornece os comandos de atualização."
+    "warning_outdated_agents_description": "{outdated} agentes usam um GLPI Agent mais antigo do que o dos comandos de instalação. A página Agentes fornece os comandos de atualização.",
+    "emails_waiting": "Emails à espera de envio",
+    "emails_waiting_failing": "Emails em espera. 1 não foi enviado | Emails em espera. {count} não foram enviados",
+    "inventory_auth_managed_in_glpi": "Autenticação dos agentes, gerida no GLPI",
+    "cron_ago": "Há menos de 1 min | Há 1 min | Há {minutes} min",
+    "agents_seen": "Agentes: {active_1d} vistos hoje, {silent_7d} sem atividade"
   },
   "settings": {
     "title": "Definições",
@@ -245,6 +245,9 @@
     "enrollment_secret_description": "Partilhe-os apenas com as pessoas que instalam os agentes. Copie-os agora: o segredo não volta a ser mostrado, só uma regeneração dá um novo.",
     "tag": "Etiqueta do agente",
     "tag_helper": "As regras do GLPI podem usar a etiqueta para colocar os computadores na entidade certa",
+    "httpd_trust": "Endereço autorizado a pedir um inventário",
+    "httpd_trust_helper": "O endereço de onde vem o GLPI quando contacta o agente na porta 62354. Um nome DNS é preferível: o agente resolve-o novamente a cada minuto. Atrás de um router ou numa cloud, indique o nome do endereço público deste servidor. Endereços IP e redes como 10.0.0.0/24 também funcionam, separados por vírgulas. Endereço detetado deste servidor: {address}",
+    "httpd_trust_invalid": "Use nomes, endereços IP ou redes, separados por vírgulas",
     "os_tabs": "Sistemas operativos",
     "tab_windows": "Windows",
     "tab_linux": "Linux",
@@ -254,7 +257,7 @@
     "hint_macos": "Execute no Terminal. O sudo pede a palavra-passe do administrador.",
     "copy": "Copiar",
     "copied": "Copiado",
-    "details_intro": "Para configurar um agente à mão. O agente também escuta na porta 62354 apenas para este servidor: abra essa porta no computador para pedir um inventário a partir do GLPI.",
+    "details_intro": "Para configurar um agente manualmente. O agente também escuta na porta 62354, apenas para o endereço autorizado: abra essa porta no computador para pedir um inventário a partir do GLPI.",
     "server_url": "Servidor",
     "client_id": "ID de cliente OAuth",
     "client_secret": "Segredo de cliente OAuth",
@@ -271,7 +274,7 @@
     "ssl_fingerprint": "Certificados fixados",
     "outdated": "Desatualizado",
     "update_agents": "Atualizar os agentes",
-    "update_agents_count": "Atualizar os agentes ({count} desatualizados)",
+    "update_outdated": "Atualizar 1 agente | Atualizar {count} agentes",
     "update_title": "Atualizar os agentes",
     "update_intro": "Os comandos de instalação dão o GLPI Agent {version}. {count} agentes usam uma versão mais antiga. Uma atualização mantém a chave, a etiqueta e as definições.",
     "update_one_title": "Um computador",
@@ -281,9 +284,15 @@
     "update_fleet_needs_deploy_title": "A implementação de pacotes está desligada",
     "update_fleet_needs_deploy_description": "Ligue a implementação de pacotes nas definições para atualizar todos os computadores a partir do GLPI. Até lá, execute o comando em cada computador.",
     "go_to_enrollment": "Ir para o registo",
-    "search_keys": "Pesquisar chaves de registo"
+    "search_keys": "Pesquisar chaves de registo",
+    "description": "Computadores que enviaram um inventário ao GLPI",
+    "silent": "Sem atividade"
   },
   "enrollment": {
-    "title": "Registo"
+    "title": "Registo",
+    "description": "Instale o GLPI Agent nos computadores para que enviem o seu inventário ao GLPI",
+    "keys_title": "Chaves de registo",
+    "commands_title": "Comandos de instalação",
+    "show_commands": "Mostrar os comandos de instalação"
   }
 }

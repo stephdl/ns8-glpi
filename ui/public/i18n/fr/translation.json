@@ -34,7 +34,6 @@
     "search_volumes": "Rechercher des volumes",
     "glpi_health": "Santé de GLPI",
     "agents": "Agents",
-    "agents_description": "Agents : {active_1d} vus aujourd'hui, {silent_7d} silencieux depuis 7 jours",
     "go_to_agents": "Aller aux agents",
     "inventory": "Authentification des agents",
     "inventory_off": "Inventaire désactivé",
@@ -42,14 +41,10 @@
     "inventory_auth_basic_auth": "Identifiant partagé",
     "inventory_auth_none": "Aucune authentification",
     "inventory_auth_unset": "Authentification non définie",
-    "inventory_managed_in_glpi": "Inventaire géré dans GLPI",
     "deploy_active": "Déploiement avec GLPI Inventory {version}",
     "notifications": "Notifications par email",
-    "emails_queued": "Aucun email en attente | 1 email en attente | {count} emails en attente",
-    "emails_failing": "Aucun échec d'envoi | 1 email n'a pas pu être envoyé | {count} emails n'ont pas pu être envoyés",
     "cron_description": "Actions automatiques de GLPI",
     "cron_never": "Jamais exécutées",
-    "cron_last_run": "Exécutées il y a moins d'une minute | Exécutées il y a 1 minute | Exécutées il y a {minutes} minutes",
     "cron_failed": "En échec : {tasks}",
     "warning_no_auth_title": "Les agents ne s'authentifient pas",
     "warning_no_auth_description": "Toute personne qui atteint le nom d'hôte peut envoyer des ordinateurs à GLPI. Choisissez une authentification dans les paramètres.",
@@ -62,7 +57,12 @@
     "warning_cron_stopped_title": "Les actions automatiques de GLPI ne tournent pas",
     "warning_cron_stopped_description": "Les emails, les tâches de déploiement et les nettoyages attendent qu'elles reprennent. Redémarrez l'application.",
     "warning_outdated_agents_title": "Agents obsolètes",
-    "warning_outdated_agents_description": "{outdated} agents utilisent une version de GLPI Agent plus ancienne que celle des commandes d'installation. La page Agents donne les commandes de mise à jour."
+    "warning_outdated_agents_description": "{outdated} agents utilisent une version de GLPI Agent plus ancienne que celle des commandes d'installation. La page Agents donne les commandes de mise à jour.",
+    "emails_waiting": "Emails en attente d'envoi",
+    "emails_waiting_failing": "Emails en attente. 1 n'a pas pu être envoyé | Emails en attente. {count} n'ont pas pu être envoyés",
+    "inventory_auth_managed_in_glpi": "Authentification des agents, gérée dans GLPI",
+    "cron_ago": "Il y a moins d'1 min | Il y a 1 min | Il y a {minutes} min",
+    "agents_seen": "Agents : {active_1d} vus aujourd'hui, {silent_7d} silencieux"
   },
   "settings": {
     "title": "Paramètres",
@@ -245,6 +245,9 @@
     "enrollment_secret_description": "Ne les partagez qu'avec les personnes qui installent les agents. Copiez-les maintenant : le secret ne s'affichera plus, seule une régénération en donne un nouveau.",
     "tag": "Tag de l'agent",
     "tag_helper": "Les règles de GLPI peuvent utiliser le tag pour placer les ordinateurs dans la bonne entité",
+    "httpd_trust": "Adresse autorisée à demander un inventaire",
+    "httpd_trust_helper": "L'adresse d'où vient GLPI quand il contacte l'agent sur le port 62354. Un nom DNS est préférable : l'agent le résout à nouveau chaque minute. Derrière un routeur ou dans un cloud, donnez le nom de l'adresse publique de ce serveur. Les adresses IP et les réseaux comme 10.0.0.0/24 fonctionnent aussi, séparés par des virgules. Adresse détectée de ce serveur : {address}",
+    "httpd_trust_invalid": "Utilisez des noms, des adresses IP ou des réseaux, séparés par des virgules",
     "os_tabs": "Systèmes d'exploitation",
     "tab_windows": "Windows",
     "tab_linux": "Linux",
@@ -254,7 +257,7 @@
     "hint_macos": "À lancer dans le Terminal. sudo demande le mot de passe administrateur.",
     "copy": "Copier",
     "copied": "Copié",
-    "details_intro": "Pour configurer un agent à la main. L'agent écoute aussi sur le port 62354 pour ce serveur uniquement : ouvrez ce port sur l'ordinateur pour demander un inventaire depuis GLPI.",
+    "details_intro": "Pour configurer un agent à la main. L'agent écoute aussi sur le port 62354, pour l'adresse autorisée uniquement : ouvrez ce port sur l'ordinateur pour demander un inventaire depuis GLPI.",
     "server_url": "Serveur",
     "client_id": "ID client OAuth",
     "client_secret": "Secret client OAuth",
@@ -271,7 +274,7 @@
     "ssl_fingerprint": "Certificats épinglés",
     "outdated": "Obsolète",
     "update_agents": "Mettre à jour les agents",
-    "update_agents_count": "Mettre à jour les agents ({count} obsolètes)",
+    "update_outdated": "Mettre à jour 1 agent | Mettre à jour {count} agents",
     "update_title": "Mettre à jour les agents",
     "update_intro": "Les commandes d'installation donnent GLPI Agent {version}. {count} agents utilisent une version plus ancienne. Une mise à jour conserve leur clé, leur tag et leurs réglages.",
     "update_one_title": "Un ordinateur",
@@ -281,9 +284,15 @@
     "update_fleet_needs_deploy_title": "Le déploiement de paquets est désactivé",
     "update_fleet_needs_deploy_description": "Activez le déploiement de paquets dans les paramètres pour mettre à jour tous les ordinateurs depuis GLPI. D'ici là, lancez la commande sur chaque ordinateur.",
     "go_to_enrollment": "Aller à l'enrôlement",
-    "search_keys": "Rechercher des clés d'enrôlement"
+    "search_keys": "Rechercher des clés d'enrôlement",
+    "description": "Ordinateurs qui ont envoyé un inventaire à GLPI",
+    "silent": "Silencieux"
   },
   "enrollment": {
-    "title": "Enrôlement"
+    "title": "Enrôlement",
+    "description": "Installez GLPI Agent sur les ordinateurs pour qu'ils envoient leur inventaire à GLPI",
+    "keys_title": "Clés d'enrôlement",
+    "commands_title": "Commandes d'installation",
+    "show_commands": "Afficher les commandes d'installation"
   }
 }
