@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import socket
+import agent
+import glpi_agents
+
+
+def server_address():
+    """Address the node uses to reach the network, the one agents see when GLPI contacts them."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            # UDP connect sends no packet, it only picks the outgoing interface
+            sock.connect(("192.0.2.1", 9))
+            return sock.getsockname()[0]
+        except OSError:
+            return ""
+
+
+route = agent.get_route(os.environ["MODULE_ID"])
+result = glpi_agents.run("get-enrollment")
+result.update({
+    "server_url": "https://" + os.environ.get("TRAEFIK_HOST", "") + "/",
+    "lets_encrypt": route.get("lets_encrypt", False),
+    "inventory": os.getenv("INVENTORY", "unmanaged"),
+    "deploy": os.getenv("DEPLOY", "unmanaged"),
+    "agent_remote_trigger": os.getenv("AGENT_REMOTE_TRIGGER") == "True",
+    "server_address": server_address(),
+})
+json.dump(result, fp=sys.stdout)

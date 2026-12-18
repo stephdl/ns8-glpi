@@ -1,0 +1,21 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Remove an enrollment key",
+    "$id": "http://nethserver.org/json-schema/task/input/glpi/remove-enrollment-key",
+    "description": "Delete the OAuth client and revoke its tokens: agents using it can no longer send inventories",
+    "examples": [
+        {
+            "id": 3
+        }
+    ],
+    "type": "object",
+    "required": [
+        "id"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1
+        }
+    }
+}

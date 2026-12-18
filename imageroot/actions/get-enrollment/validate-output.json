@@ -1,0 +1,131 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Agent enrollment data",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/get-enrollment",
+    "examples": [
+        {
+            "server_url": "https://glpi.domain.org/",
+            "lets_encrypt": true,
+            "inventory": "enabled",
+            "deploy": "disabled",
+            "agent_remote_trigger": false,
+            "server_address": "192.168.1.10",
+            "inventory_enabled": true,
+            "auth_required": "client_credentials",
+            "basic_auth_login": "",
+            "basic_auth_password": "",
+            "keys": [
+                {
+                    "id": 3,
+                    "name": "acme",
+                    "client_id": "8f1c...",
+                    "client_secret": "c2a9...",
+                    "date_creation": "2026-12-18 16:40:00"
+                }
+            ],
+            "deploy_plugin": {
+                "installed": false,
+                "active": false,
+                "version": ""
+            }
+        }
+    ],
+    "type": "object",
+    "required": [
+        "server_url",
+        "lets_encrypt",
+        "inventory",
+        "deploy",
+        "agent_remote_trigger",
+        "server_address",
+        "inventory_enabled",
+        "auth_required",
+        "basic_auth_login",
+        "basic_auth_password",
+        "keys",
+        "deploy_plugin"
+    ],
+    "properties": {
+        "server_url": {
+            "type": "string"
+        },
+        "lets_encrypt": {
+            "type": "boolean"
+        },
+        "inventory": {
+            "type": "string"
+        },
+        "deploy": {
+            "type": "string"
+        },
+        "agent_remote_trigger": {
+            "type": "boolean"
+        },
+        "server_address": {
+            "type": "string"
+        },
+        "inventory_enabled": {
+            "type": "boolean",
+            "description": "Inventory state read from GLPI, also when NS8 does not manage it"
+        },
+        "auth_required": {
+            "type": "string",
+            "description": "GLPI agent authentication: client_credentials, basic_auth, none, or empty when not set"
+        },
+        "basic_auth_login": {
+            "type": "string"
+        },
+        "basic_auth_password": {
+            "type": "string"
+        },
+        "keys": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "client_id",
+                    "client_secret",
+                    "date_creation"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "client_secret": {
+                        "type": "string"
+                    },
+                    "date_creation": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "deploy_plugin": {
+            "type": "object",
+            "required": [
+                "installed",
+                "active",
+                "version"
+            ],
+            "properties": {
+                "installed": {
+                    "type": "boolean"
+                },
+                "active": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}
