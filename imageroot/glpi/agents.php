@@ -102,7 +102,11 @@ function cmd_regenerate(array $args): array
 {
     if (!empty($args['id'])) {
         $client = find_key((int) $args['id']);
-        $redirect_uri = json_decode($client->fields['redirect_uri'] ?? '[]', true) ?: [];
+        $redirect_uri = $client->fields['redirect_uri'] ?? [];
+        // GLPI decodes it when it loads the client, keep both forms safe
+        if (is_string($redirect_uri)) {
+            $redirect_uri = json_decode($redirect_uri, true) ?: [];
+        }
         // update() would otherwise reset the redirect URIs
         if (!$client->update(['id' => $client->getID(), 'secret' => OAuthClient::getNewIDOrSecret(), 'redirect_uri' => $redirect_uri])) {
             fail('cannot regenerate enrollment key ' . $client->getID());
