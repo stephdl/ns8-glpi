@@ -338,12 +338,14 @@ function apply_cron_mode(): void
         return;
     }
 
-    // The container cron runs external tasks only, internal ones wait for a page load
+    // The container cron runs external tasks only, internal ones wait for a page load.
+    // Same rule as GLPI_SYSTEM_CRON: watcher stays internal to notice a stopped cron.
     $DB->update(
         'glpi_crontasks',
         ['mode' => CronTask::MODE_EXTERNAL],
         [
             'mode'      => CronTask::MODE_INTERNAL,
+            'name'      => ['!=', 'watcher'],
             'allowmode' => ['&', CronTask::MODE_EXTERNAL],
         ]
     );
@@ -355,6 +357,11 @@ function apply_cron_mode(): void
     apply_general_config();
     // Before LDAP: an LDAP failure must not leave glpi/glpi and the demo accounts open
     apply_local_accounts();
-    apply_cron_mode();
+    // A cron failure must not keep the user domain from being applied
+    try {
+        apply_cron_mode();
+    } catch (\Throwable $e) {
+        logmsg('WARNING: automatic actions not moved to external mode: ' . $e->getMessage());
+    }
     apply_ldap();
 });

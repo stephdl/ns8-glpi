@@ -159,9 +159,17 @@ Check the database schema matches the new release
     Should Contain    ${output}    The database is up to date
 
 Check the automatic actions run from the container cron
-    # The container cron runs only the external tasks: none may be left internal when it allows external
-    ${output} =    GLPI php    echo json_encode([countElementsInTable("glpi_crontasks", ["mode" => CronTask::MODE_INTERNAL, "allowmode" => ["&", CronTask::MODE_EXTERNAL]]), countElementsInTable("glpi_crontasks", ["name" => "queuednotification", "mode" => CronTask::MODE_EXTERNAL])]);
-    Should Be Equal    ${output}    [0,1]
+    # The container cron runs only the external tasks: none may be left internal when it allows external.
+    # watcher stays internal, as GLPI_SYSTEM_CRON does, to notice a stopped cron.
+    ${output} =    GLPI php    echo json_encode([countElementsInTable("glpi_crontasks", ["mode" => CronTask::MODE_INTERNAL, "name" => ["!=", "watcher"], "allowmode" => ["&", CronTask::MODE_EXTERNAL]]), countElementsInTable("glpi_crontasks", ["name" => "queuednotification", "mode" => CronTask::MODE_EXTERNAL]), countElementsInTable("glpi_crontasks", ["name" => "watcher", "mode" => CronTask::MODE_INTERNAL])]);
+    Should Be Equal    ${output}    [0,1,1]
+
+Check an automatic action put back in internal mode stays so
+    GLPI php    global $DB; $DB->update("glpi_crontasks", ["mode" => CronTask::MODE_INTERNAL], ["itemtype" => "CronTask", "name" => "temp"]);
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG}}
+    ${output} =    GLPI php    echo countElementsInTable("glpi_crontasks", ["itemtype" => "CronTask", "name" => "temp", "mode" => CronTask::MODE_INTERNAL]);
+    GLPI php    global $DB; $DB->update("glpi_crontasks", ["mode" => CronTask::MODE_EXTERNAL], ["itemtype" => "CronTask", "name" => "temp"]);
+    Should Be Equal    ${output}    1
 
 Check a weak admin password is rejected
     ${output} =    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"admin_password":"abcdefgh"}
