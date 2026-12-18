@@ -10,7 +10,19 @@
         : $t("agents.enrollment_title")
     }}</template>
     <template slot="content">
-      <template v-if="enrollment">
+      <cv-skeleton-text
+        v-if="loading.credentials"
+        :paragraph="true"
+        :line-count="5"
+      />
+      <NsInlineNotification
+        v-if="error.credentials"
+        kind="error"
+        :title="$t('action.reveal-agent-credentials')"
+        :description="error.credentials"
+        :showCloseButton="false"
+      />
+      <template v-if="enrollment && secret">
         <NsInlineNotification
           kind="warning"
           :title="$t('agents.enrollment_secret_title')"
@@ -117,6 +129,8 @@
 
 <script>
 import { mapState } from "vuex";
+import { TaskService, UtilService } from "@nethserver/ns8-ui-lib";
+import ModuleTask from "@/mixins/moduleTask";
 import { GLPI_AGENT_VERSION } from "@/agentVersion";
 
 const RELEASES_URL =
@@ -129,12 +143,17 @@ function psQuote(value) {
 
 export default {
   name: "AgentEnrollmentModal",
+  mixins: [TaskService, UtilService, ModuleTask],
   data() {
     return {
       isShown: false,
       enrollment: null,
       key: null,
+      // Read when the modal opens: get-enrollment, open to the reader role, has no secret
+      secret: null,
       tag: "",
+      loading: { credentials: false },
+      error: { credentials: "" },
       certificateMode: "pin",
       agentVersion: GLPI_AGENT_VERSION,
       osTabs: [
@@ -149,21 +168,22 @@ export default {
     };
   },
   computed: {
-    ...mapState(["core"]),
+    ...mapState(["core", "instanceName"]),
     keyName() {
       return this.key ? this.key.name : "";
     },
     credentials() {
-      if (this.key) {
+      const secret = this.secret || {};
+      if (secret.client_id) {
         return {
-          clientId: this.key.client_id,
-          clientSecret: this.key.client_secret,
+          clientId: secret.client_id,
+          clientSecret: secret.client_secret,
         };
       }
-      if (this.enrollment && this.enrollment.auth_required === "basic_auth") {
+      if (secret.basic_auth_login) {
         return {
-          user: this.enrollment.basic_auth_login,
-          password: this.enrollment.basic_auth_password,
+          user: secret.basic_auth_login,
+          password: secret.basic_auth_password,
         };
       }
       return {};
@@ -211,7 +231,7 @@ export default {
         .join("\n");
     },
     commands() {
-      if (!this.enrollment) {
+      if (!this.enrollment || !this.secret) {
         return {};
       }
       return {
@@ -222,18 +242,41 @@ export default {
     },
   },
   methods: {
+    // A key just created comes with its secret, the others are read here
     show(enrollment, key = null) {
       this.enrollment = enrollment;
       this.key = key;
       this.tag = key ? key.name : "";
       this.certificateMode = enrollment.ssl_fingerprint ? "pin" : "skip";
+      this.secret = null;
+      this.error.credentials = "";
       this.isShown = true;
+      if (key && key.client_secret) {
+        this.secret = key;
+        return;
+      }
+      this.loading.credentials = true;
+      const fail = (message) => {
+        this.error.credentials = message;
+        this.loading.credentials = false;
+      };
+      this.runModuleTask({
+        action: "reveal-agent-credentials",
+        data: key ? { id: key.id } : {},
+        completed: (output) => {
+          this.secret = output;
+          this.loading.credentials = false;
+        },
+        aborted: fail,
+        failed: fail,
+      });
     },
     hide() {
       // The commands hold the agent secret: do not keep them in memory
       this.isShown = false;
       this.enrollment = null;
       this.key = null;
+      this.secret = null;
     },
     windowsCommand() {
       const msi = `GLPI-Agent-${this.agentVersion}-x64.msi`;

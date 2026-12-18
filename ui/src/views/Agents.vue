@@ -508,7 +508,10 @@ export default {
         completed: (key) => {
           this.loading.addKey = false;
           this.isShownAddKeyModal = false;
-          this.enrollment.keys.push(key);
+          // The list keeps no secret, like the one get-enrollment returns
+          // eslint-disable-next-line no-unused-vars
+          const { client_secret, ...listed } = key;
+          this.enrollment.keys.push(listed);
           this.showCommands(key);
         },
         validationFailed: (errors) => {

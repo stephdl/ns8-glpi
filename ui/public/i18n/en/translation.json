@@ -130,7 +130,8 @@
     "get-enrollment": "Get agent enrollment",
     "list-agents": "List agents",
     "add-enrollment-key": "Add enrollment key",
-    "remove-enrollment-key": "Remove enrollment key"
+    "remove-enrollment-key": "Remove enrollment key",
+    "reveal-agent-credentials": "Read agent credentials"
   },
   "error": {
     "error": "Error",

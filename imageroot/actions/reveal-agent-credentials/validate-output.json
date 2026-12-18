@@ -1,0 +1,33 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Agent credentials",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/reveal-agent-credentials",
+    "description": "Empty when the agents do not authenticate",
+    "examples": [
+        {
+            "client_id": "8f1c...",
+            "client_secret": "c2a9..."
+        },
+        {
+            "basic_auth_login": "ns8-agent",
+            "basic_auth_password": "..."
+        },
+        {}
+    ],
+    "type": "object",
+    "properties": {
+        "client_id": {
+            "type": "string"
+        },
+        "client_secret": {
+            "type": "string"
+        },
+        "basic_auth_login": {
+            "type": "string"
+        },
+        "basic_auth_password": {
+            "type": "string"
+        }
+    },
+    "additionalProperties": false
+}

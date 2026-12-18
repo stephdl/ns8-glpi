@@ -36,7 +36,8 @@ function epoch(string $column): Glpi\DBAL\QueryExpression
     return new Glpi\DBAL\QueryExpression('UNIX_TIMESTAMP(' . $DB->quoteName($column) . ')', $column . '_ts');
 }
 
-function list_keys(): array
+// Secrets only when asked: the reader role can run get-enrollment, not the credentials command
+function list_keys(bool $with_secret = false): array
 {
     global $DB;
 
@@ -49,13 +50,16 @@ function list_keys(): array
         'ORDER' => 'date_creation',
     ];
     foreach ($DB->request($criteria) as $row) {
-        $keys[] = [
+        $entry = [
             'id'            => (int) $row['id'],
             'name'          => substr($row['name'], strlen(NS8_KEY_PREFIX)),
             'client_id'     => $row['identifier'],
-            'client_secret' => $key->decrypt($row['secret']),
             'date_creation' => (int) $row['date_creation_ts'],
         ];
+        if ($with_secret) {
+            $entry['client_secret'] = $key->decrypt($row['secret']);
+        }
+        $keys[] = $entry;
     }
     return $keys;
 }
@@ -84,21 +88,33 @@ function deploy_plugin_state(): array
 
 function cmd_get_enrollment(): array
 {
-    $config = Config::getConfigurationValues('inventory', ['enabled_inventory', 'auth_required', 'basic_auth_login', 'basic_auth_password']);
-    $auth = (string) ($config['auth_required'] ?? '');
-    $result = [
+    $config = Config::getConfigurationValues('inventory', ['enabled_inventory', 'auth_required']);
+    return [
         'inventory_enabled' => (bool) ($config['enabled_inventory'] ?? false),
-        'auth_required'     => $auth,
-        'basic_auth_login'  => '',
-        'basic_auth_password' => '',
+        'auth_required'     => (string) ($config['auth_required'] ?? ''),
         'keys'              => list_keys(),
         'deploy_plugin'     => deploy_plugin_state(),
     ];
-    if ($auth === Glpi\Inventory\Conf::BASIC_AUTH) {
-        $result['basic_auth_login'] = (string) $config['basic_auth_login'];
-        $result['basic_auth_password'] = (new GLPIKey())->decrypt($config['basic_auth_password'] ?? '');
+}
+
+function cmd_credentials(array $args): array
+{
+    if (!empty($args['id'])) {
+        foreach (list_keys(true) as $key) {
+            if ($key['id'] === (int) $args['id']) {
+                return ['client_id' => $key['client_id'], 'client_secret' => $key['client_secret']];
+            }
+        }
+        fail('enrollment key ' . (int) $args['id'] . ' not found');
     }
-    return $result;
+    $config = Config::getConfigurationValues('inventory', ['auth_required', 'basic_auth_login', 'basic_auth_password']);
+    if (($config['auth_required'] ?? '') !== Glpi\Inventory\Conf::BASIC_AUTH) {
+        return [];
+    }
+    return [
+        'basic_auth_login'    => (string) $config['basic_auth_login'],
+        'basic_auth_password' => (new GLPIKey())->decrypt($config['basic_auth_password'] ?? ''),
+    ];
 }
 
 function cmd_add_key(array $args): array
@@ -124,7 +140,7 @@ function cmd_add_key(array $args): array
     if (!$id) {
         fail("cannot create enrollment key $name");
     }
-    foreach (list_keys() as $key) {
+    foreach (list_keys(true) as $key) {
         if ($key['id'] === (int) $id) {
             return $key;
         }
@@ -177,6 +193,7 @@ $result = null;
 \Session::callAsSystem(function () use ($args, &$result) {
     $result = match (getenv('NS8_COMMAND')) {
         'get-enrollment' => cmd_get_enrollment(),
+        'credentials'    => cmd_credentials($args),
         'add-key'        => cmd_add_key($args),
         'remove-key'     => cmd_remove_key($args),
         'list-agents'    => cmd_list_agents(),

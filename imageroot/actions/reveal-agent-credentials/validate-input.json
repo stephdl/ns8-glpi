@@ -1,0 +1,19 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Reveal agent credentials",
+    "$id": "http://nethserver.org/json-schema/task/input/glpi/reveal-agent-credentials",
+    "description": "Give the secret of an enrollment key, or the shared basic authentication login when id is omitted",
+    "examples": [
+        {
+            "id": 3
+        },
+        {}
+    ],
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1
+        }
+    }
+}
