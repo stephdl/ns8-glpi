@@ -8,8 +8,11 @@
 import json
 import sys
 import agent
+import glpi_agents
 
 data = json.load(sys.stdin)
+# Before the host is saved: it tells a new install from an existing instance
+current = glpi_agents.agent_settings()
 
 agent.set_env("TRAEFIK_HOST", data["host"])
 agent.set_env("TRAEFIK_LETS_ENCRYPT", data["lets_encrypt"])
@@ -20,6 +23,6 @@ agent.set_env("MAIL_FROM", data["mail_from"])
 agent.set_env("GLPI_LANGUAGE", data["language"])
 
 # Optional: older callers do not send them, the current values stay
-for field, evar in (("inventory", "INVENTORY"), ("inventory_auth", "INVENTORY_AUTH"), ("deploy", "DEPLOY")):
-    if field in data:
-        agent.set_env(evar, data[field])
+agent.set_env("INVENTORY", data.get("inventory", current["inventory"]))
+agent.set_env("INVENTORY_AUTH", data.get("inventory_auth", current["inventory_auth"]))
+agent.set_env("DEPLOY", data.get("deploy", current["deploy"]))

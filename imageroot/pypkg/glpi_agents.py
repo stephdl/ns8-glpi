@@ -24,3 +24,15 @@ def run(command, args=None):
         print(agent.SD_ERR + f"GLPI agents command {command} failed", file=sys.stderr)
         sys.exit(proc.returncode)
     return json.loads(proc.stdout)
+
+
+def agent_settings(env=os.environ):
+    """Inventory, authentication and deploy settings in force, with the defaults filled in."""
+    # A never configured instance is a new install. Updated, restored and cloned ones already have a host:
+    # without saved settings they keep "unmanaged" and the GLPI settings an admin may have made by hand
+    new_install = not env.get("TRAEFIK_HOST")
+    return {
+        "inventory": env.get("INVENTORY") or ("enabled" if new_install else "unmanaged"),
+        "inventory_auth": env.get("INVENTORY_AUTH") or "client_credentials",
+        "deploy": env.get("DEPLOY") or ("disabled" if new_install else "unmanaged"),
+    }

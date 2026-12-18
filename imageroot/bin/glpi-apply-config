@@ -17,6 +17,7 @@ import time
 import subprocess
 import urllib.request
 import agent
+import glpi_agents
 from agent.ldapproxy import Ldapproxy
 
 ADMIN_PASSWORD_FILE = "secrets/admin_password"
@@ -75,7 +76,8 @@ def extract_deploy_plugin():
 PLUGIN_DIR = "/var/glpi/marketplace/glpiinventory"
 PLUGIN_MARKER = ".ns8-version"
 
-if os.getenv("DEPLOY") == "enabled":
+agent_settings = glpi_agents.agent_settings()
+if agent_settings["deploy"] == "enabled":
     extract_deploy_plugin()
 
 settings = {
@@ -83,9 +85,9 @@ settings = {
     "NS8_LANGUAGE": os.getenv("GLPI_LANGUAGE", "en_GB"),
     "NS8_MAIL_FROM": os.getenv("MAIL_FROM", ""),
     "NS8_DISABLE_DEMO_USERS": "1",
-    "NS8_INVENTORY": os.getenv("INVENTORY", "unmanaged"),
-    "NS8_INVENTORY_AUTH": os.getenv("INVENTORY_AUTH", "client_credentials"),
-    "NS8_DEPLOY": os.getenv("DEPLOY", "unmanaged"),
+    "NS8_INVENTORY": agent_settings["inventory"],
+    "NS8_INVENTORY_AUTH": agent_settings["inventory_auth"],
+    "NS8_DEPLOY": agent_settings["deploy"],
 }
 
 rdb = agent.redis_connect(use_replica=True)

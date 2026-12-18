@@ -45,8 +45,8 @@ result = glpi_agents.run("get-enrollment")
 result.update({
     "server_url": "https://" + os.environ.get("TRAEFIK_HOST", "") + "/",
     "lets_encrypt": route.get("lets_encrypt", False),
-    "inventory": os.getenv("INVENTORY", "unmanaged"),
-    "deploy": os.getenv("DEPLOY", "unmanaged"),
+    "inventory": glpi_agents.agent_settings()["inventory"],
+    "deploy": glpi_agents.agent_settings()["deploy"],
     "server_address": server_address(),
     "ssl_fingerprint": certificate_fingerprint(os.environ.get("TRAEFIK_HOST", "")),
 })
