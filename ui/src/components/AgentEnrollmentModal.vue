@@ -32,9 +32,11 @@
           :showCloseButton="false"
           class="full-width"
         />
+        <div v-if="!enrollment.lets_encrypt" class="bx--label">
+          {{ $t("agents.certificate_check") }}
+        </div>
         <cv-radio-group
           v-if="!enrollment.lets_encrypt"
-          :legend="$t('agents.certificate_check')"
           vertical
           class="certificate-choice"
         >

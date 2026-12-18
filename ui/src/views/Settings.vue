@@ -289,8 +289,8 @@
             <h4 class="mg-bottom-md mg-top">
               {{ $t("settings.agents") }}
             </h4>
+            <div class="bx--label">{{ $t("settings.inventory") }}</div>
             <cv-radio-group
-              :legend="$t('settings.inventory')"
               vertical
               class="mg-bottom"
             >
@@ -305,8 +305,8 @@
               />
             </cv-radio-group>
             <template v-if="inventory === 'enabled'">
+              <div class="bx--label">{{ $t("settings.inventory_auth") }}</div>
               <cv-radio-group
-                :legend="$t('settings.inventory_auth')"
                 vertical
                 class="mg-bottom"
               >
@@ -329,8 +329,8 @@
                 class="maxwidth"
               />
             </template>
+            <div class="bx--label">{{ $t("settings.deploy") }}</div>
             <cv-radio-group
-              :legend="$t('settings.deploy')"
               vertical
               class="mg-bottom"
             >
@@ -812,7 +812,8 @@ export default {
           if (!focusAlreadySet) {
             if (param === "admin_password") {
               this.focusPasswordField = { element: "newPassword" };
-            } else {
+            } else if (this.$refs[param]) {
+              // A radio group such as deploy has no field to focus
               this.focusElement(param);
             }
             focusAlreadySet = true;
