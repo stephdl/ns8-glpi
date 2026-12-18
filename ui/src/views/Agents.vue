@@ -60,7 +60,7 @@
     </cv-row>
     <cv-row>
       <cv-column>
-        <cv-tile light>
+        <NsTile light>
           <h4 class="mg-bottom-md">{{ $t("agents.enrollment") }}</h4>
           <cv-skeleton-text
             v-if="loading.getEnrollment && !enrollment"
@@ -165,12 +165,12 @@
               >{{ $t("agents.show_commands") }}</NsButton
             >
           </template>
-        </cv-tile>
+        </NsTile>
       </cv-column>
     </cv-row>
     <cv-row>
       <cv-column>
-        <cv-tile light>
+        <NsTile light>
           <h4 class="mg-bottom-md">{{ $t("agents.agents") }}</h4>
           <div class="toolbar">
             <NsButton
@@ -260,7 +260,7 @@
               </cv-data-table-row>
             </template>
           </NsDataTable>
-        </cv-tile>
+        </NsTile>
       </cv-column>
     </cv-row>
     <NsModal
