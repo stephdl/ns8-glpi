@@ -104,7 +104,7 @@
               >
                 <cv-data-table-cell class="break-word">
                   <cv-link
-                    v-if="row.itemtype === 'Computer'"
+                    v-if="row.itemtype === 'Computer' && row.items_id"
                     href="#"
                     @click.prevent="
                       openGlpi(`/front/computer.form.php?id=${row.items_id}`)
@@ -112,6 +112,12 @@
                     >{{ row.name }}</cv-link
                   >
                   <template v-else>{{ row.name }}</template>
+                  <NsTag
+                    v-if="!row.items_id"
+                    :label="$t('agents.no_inventory')"
+                    kind="warm-gray"
+                    size="sm"
+                  />
                 </cv-data-table-cell>
                 <cv-data-table-cell>{{ row.tag || "-" }}</cv-data-table-cell>
                 <cv-data-table-cell>
