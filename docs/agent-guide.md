@@ -56,7 +56,12 @@ inventory. A few seconds later the computer shows in the **Agents** list of the 
 **Assets > Computers** of GLPI.
 
 The commands contain the key secret. Anyone who has it can send computers to GLPI. Give them only
-to the people who install the agents. To show the commands again, click the key name.
+to the people who install the agents.
+
+NethServer shows the secret only once, when the key is created. Copy the commands then. Later,
+clicking the key name offers **Regenerate the secret**: it gives new commands, and every computer
+installed with the old secret stops until it runs them. The shared login of basic authentication
+works the same way. A GLPI Super-Admin can still read the secret in **Setup > OAuth clients**.
 
 To cut off the computers of one key, use **Remove enrollment key** in its menu. Their next
 inventory is refused. The computers already in GLPI stay.
@@ -74,9 +79,16 @@ With **Managed in GLPI**, NethServer changes nothing. Turn the inventory on in G
 **Administration > Inventory**, and pick the **Authorization header**. For OAuth, create a client
 in **Setup > OAuth clients** with the grant **Client credentials** and the scope **inventory**.
 
-The **Agents** page still lists the agents and gives the install commands with the shared login
-when GLPI uses basic authentication. With OAuth set by hand, use your own client ID and secret in
+The **Agents** page still lists the agents. With basic authentication set in GLPI, its
+regeneration replaces your password with a new one. With OAuth set by hand, use your own client ID and secret in
 the commands.
+
+### Host name and certificate
+
+The agents keep the host name and, without Let's Encrypt, the fingerprint of the certificate.
+Once GLPI knows an agent, the **Settings** page locks the host name and the Let's Encrypt option.
+**Change them anyway** unlocks them for a real move, then every computer needs the new install
+commands.
 
 ## 4. Deploy an application
 

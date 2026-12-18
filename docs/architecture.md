@@ -158,9 +158,9 @@ it gets a new host name. With `replace`, a move, it runs `configure-module` with
 | --- | --- |
 | `create-module` | random database passwords |
 | `configure-module` | validates, sets the route, the environment, the password, binds the user domain, starts the services, applies the settings |
-| `get-configuration` | reads the settings, with the user domains and the smarthost state, never the password |
+| `get-configuration` | reads the settings, with the user domains, the smarthost state and the number of agents, never the password |
 | `get-enrollment` | server URL, certificate fingerprint, inventory and deploy state, enrollment keys without their secret |
-| `reveal-agent-credentials` | secret of one enrollment key, or the shared login. Named outside `get-*`, `list-*`, `show-*`, `read-*`, which the NS8 reader role may run |
+| `regenerate-agent-credentials` | new secret for one enrollment key, or new password for the shared login, and revokes the tokens of the old one. Secrets are shown only here and at key creation, never read back. Named outside `get-*`, `list-*`, `show-*`, `read-*`, which the NS8 reader role may run |
 | `add-enrollment-key`, `remove-enrollment-key` | create or delete a GLPI OAuth client named `ns8-<name>`, with the inventory scope. Removing it revokes its tokens |
 | `list-agents` | the agents GLPI knows, with tag, version, address, last contact and tasks |
 | `clone-module`, `restore-module` | copy and restore |
