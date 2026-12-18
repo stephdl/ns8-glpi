@@ -283,12 +283,22 @@ export default {
       if (this.withDeploy) {
         args.push("--deploy");
       }
-      const secret = this.agentSecret
-        ? `GLPI_AGENT_SECRET=${shQuote(this.agentSecret)} `
-        : "";
+      const download = `curl -fsSL ${this.enrollment.scripts_url}/enroll.sh`;
+      const run = `sh -s -- ${args.join(" ")}`;
+      if (!this.agentSecret) {
+        return `${download} \\\n    | ${sudo ? "sudo " : ""}${run}`;
+      }
+      const secret = shQuote(this.agentSecret);
+      if (!sudo) {
+        // An assignment before a command goes to its environment, not to its arguments
+        return `${download} \\\n    | GLPI_AGENT_SECRET=${secret} ${run}`;
+      }
+      // "sudo VAR=value" would put the secret in the arguments of sudo, readable with ps.
+      // Exported by the shell builtin, it reaches sh through the environment only
       return (
-        `curl -fsSL ${this.enrollment.scripts_url}/enroll.sh \\\n` +
-        `    | ${sudo ? "sudo " : ""}${secret}sh -s -- ${args.join(" ")}`
+        `export GLPI_AGENT_SECRET=${secret}\n` +
+        `${download} \\\n    | sudo --preserve-env=GLPI_AGENT_SECRET ${run}\n` +
+        "unset GLPI_AGENT_SECRET"
       );
     },
     windowsCommand() {

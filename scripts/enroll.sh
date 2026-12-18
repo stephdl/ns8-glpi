@@ -13,7 +13,9 @@
 #         --fingerprint <sha256$...> [--httpd-trust <ip>] [--deploy] [--version <agent version>]
 #
 # Run it as root. With --user instead of --client-id, the secret is the basic authentication
-# password. The secret comes from the environment, so it does not show in the process list.
+# password. The secret comes from the environment, so it does not show in the process list. On
+# macOS the command exports it, then runs sudo --preserve-env=GLPI_AGENT_SECRET: written
+# "sudo GLPI_AGENT_SECRET=...", it would be an argument of sudo, readable with ps.
 # Running it again only updates the configuration: use it after a secret regeneration.
 
 set -eu
