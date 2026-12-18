@@ -20,6 +20,25 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "The GLPI Inventory 1.7.x branch is the one built for GLPI 12, a newer branch targets another GLPI major",
+      "matchPackageNames": [
+        "glpi-project/glpi-inventory-plugin"
+      ],
+      "allowedVersions": "/^1\\.7\\./"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "GLPI Agent version used in the install commands of the Agents page",
+      "fileMatch": [
+        "^ui/src/agentVersion\\.js$"
+      ],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*export const \\w+ = \"(?<currentValue>[^\"]+)\""
+      ]
     }
   ]
 }

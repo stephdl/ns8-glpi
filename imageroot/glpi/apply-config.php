@@ -328,9 +328,86 @@ function apply_local_accounts(): void
     }
 }
 
+function apply_inventory_config(): void
+{
+    $state = env('NS8_INVENTORY', 'unmanaged');
+    if ($state === 'unmanaged') {
+        logmsg('Inventory settings not managed by NS8, left as they are');
+        return;
+    }
+    if ($state === 'disabled') {
+        Config::setConfigurationValues('inventory', ['enabled_inventory' => 0]);
+        logmsg('Inventory disabled');
+        return;
+    }
+
+    $auth = env('NS8_INVENTORY_AUTH', Glpi\Inventory\Conf::CLIENT_CREDENTIALS);
+    // Never Conf::saveConf(): it resets every inventory setting not passed to it
+    $values = [
+        'enabled_inventory' => 1,
+        'auth_required'     => $auth,
+    ];
+    if ($auth === Glpi\Inventory\Conf::BASIC_AUTH) {
+        $current = Config::getConfigurationValues('inventory', ['basic_auth_login', 'basic_auth_password']);
+        // Keep existing credentials: agents already use them
+        if (empty($current['basic_auth_login']) || empty($current['basic_auth_password'])) {
+            $values['basic_auth_login'] = 'ns8-agent';
+            $values['basic_auth_password'] = (new GLPIKey())->encrypt(bin2hex(random_bytes(24)));
+            logmsg('Basic authentication credentials generated');
+        }
+    } elseif ($auth === Glpi\Inventory\Conf::NO_AUTH) {
+        logmsg('WARNING: inventory enabled without authentication, anyone reaching the host can add computers');
+    }
+    Config::setConfigurationValues('inventory', $values);
+    logmsg("Inventory enabled (authentication $auth)");
+}
+
+function apply_deploy_config(): void
+{
+    $state = env('NS8_DEPLOY', 'unmanaged');
+    if ($state === 'unmanaged') {
+        return;
+    }
+
+    $plugin = new Plugin();
+    $plugin->checkPluginState('glpiinventory');
+    if (!$plugin->getFromDBbyDir('glpiinventory')) {
+        if ($state === 'enabled') {
+            fail('GLPI Inventory plugin files not found');
+        }
+        return;
+    }
+
+    if ($state === 'disabled') {
+        // Deactivate only: uninstalling drops the deploy packages and tasks
+        if ($plugin->fields['state'] == Plugin::ACTIVATED) {
+            $plugin->unactivate($plugin->getID());
+            logmsg('GLPI Inventory plugin deactivated');
+        }
+        return;
+    }
+
+    // install() also runs the plugin update when new files were extracted
+    if (in_array($plugin->fields['state'], [Plugin::NOTINSTALLED, Plugin::NOTUPDATED, Plugin::ANEW])) {
+        $plugin->install($plugin->getID());
+        $plugin->getFromDB($plugin->getID());
+        logmsg('GLPI Inventory plugin ' . $plugin->fields['version'] . ' installed');
+    }
+    if ($plugin->fields['state'] == Plugin::NOTACTIVATED && !$plugin->activate($plugin->getID())) {
+        fail('cannot activate the GLPI Inventory plugin');
+    }
+    $plugin->getFromDB($plugin->getID());
+    if ($plugin->fields['state'] != Plugin::ACTIVATED) {
+        fail('GLPI Inventory plugin is not active, state ' . $plugin->fields['state']);
+    }
+    logmsg('GLPI Inventory plugin ' . $plugin->fields['version'] . ' active');
+}
+
 \Session::callAsSystem(function () {
     apply_general_config();
     // Before LDAP: an LDAP failure must not leave glpi/glpi and the demo accounts open
     apply_local_accounts();
     apply_ldap();
+    apply_inventory_config();
+    apply_deploy_config();
 });

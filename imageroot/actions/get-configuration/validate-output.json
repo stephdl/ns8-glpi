@@ -21,7 +21,11 @@
             "smarthost": {
                 "enabled": true,
                 "host": "smtp.domain.org"
-            }
+            },
+            "inventory": "enabled",
+            "inventory_auth": "client_credentials",
+            "deploy": "disabled",
+            "agent_remote_trigger": false
         }
     ],
     "type": "object",
@@ -36,7 +40,11 @@
         "language",
         "admin_password_set",
         "user_domains_list",
-        "smarthost"
+        "smarthost",
+        "inventory",
+        "inventory_auth",
+        "deploy",
+        "agent_remote_trigger"
     ],
     "properties": {
         "host": {
@@ -88,6 +96,33 @@
                     "type": "string"
                 }
             }
+        },
+        "inventory": {
+            "type": "string",
+            "enum": [
+                "unmanaged",
+                "enabled",
+                "disabled"
+            ]
+        },
+        "inventory_auth": {
+            "type": "string",
+            "enum": [
+                "client_credentials",
+                "basic_auth",
+                "none"
+            ]
+        },
+        "deploy": {
+            "type": "string",
+            "enum": [
+                "unmanaged",
+                "enabled",
+                "disabled"
+            ]
+        },
+        "agent_remote_trigger": {
+            "type": "boolean"
         }
     }
 }

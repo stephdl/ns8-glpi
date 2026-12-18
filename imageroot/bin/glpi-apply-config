@@ -12,6 +12,7 @@
 
 import os
 import sys
+import glob
 import time
 import subprocess
 import urllib.request
@@ -47,11 +48,44 @@ while True:
             sys.exit(1)
         time.sleep(3)
 
+def extract_deploy_plugin():
+    """Put the GLPI Inventory plugin shipped with the module in the GLPI marketplace folder."""
+    archives = glob.glob(os.path.join(os.environ["AGENT_INSTALL_DIR"], "glpi", "glpiinventory-*.tar.bz2"))
+    if not archives:
+        print(agent.SD_ERR + "GLPI Inventory plugin archive missing from the module image", file=sys.stderr)
+        sys.exit(1)
+    archive = archives[0]
+    version = os.path.basename(archive)[len("glpiinventory-"):-len(".tar.bz2")]
+    # The marker tells a plugin extracted by NS8 from one installed by hand, which is never replaced
+    probe = subprocess.run(["podman", "exec", "glpi-app", "sh", "-c",
+        f"test -d {PLUGIN_DIR} || exit 10; cat {PLUGIN_DIR}/{PLUGIN_MARKER} 2>/dev/null || exit 11"],
+        stdout=subprocess.PIPE, text=True)
+    if probe.returncode == 11:
+        print("GLPI Inventory plugin installed by hand, left as it is", file=sys.stderr)
+        return
+    if probe.returncode == 0 and probe.stdout.strip() == version:
+        return
+    with open(archive, "rb") as fp:
+        subprocess.run(["podman", "exec", "-i", "glpi-app", "sh", "-c",
+            f"rm -rf {PLUGIN_DIR} && tar -xjf - -C /var/glpi/marketplace && echo {version} > {PLUGIN_DIR}/{PLUGIN_MARKER}"],
+            stdin=fp, check=True)
+    print(f"GLPI Inventory plugin {version} extracted", file=sys.stderr)
+
+
+PLUGIN_DIR = "/var/glpi/marketplace/glpiinventory"
+PLUGIN_MARKER = ".ns8-version"
+
+if os.getenv("DEPLOY") == "enabled":
+    extract_deploy_plugin()
+
 settings = {
     "NS8_HOST": os.environ["TRAEFIK_HOST"],
     "NS8_LANGUAGE": os.getenv("GLPI_LANGUAGE", "en_GB"),
     "NS8_MAIL_FROM": os.getenv("MAIL_FROM", ""),
     "NS8_DISABLE_DEMO_USERS": "1",
+    "NS8_INVENTORY": os.getenv("INVENTORY", "unmanaged"),
+    "NS8_INVENTORY_AUTH": os.getenv("INVENTORY_AUTH", "client_credentials"),
+    "NS8_DEPLOY": os.getenv("DEPLOY", "unmanaged"),
 }
 
 rdb = agent.redis_connect(use_replica=True)

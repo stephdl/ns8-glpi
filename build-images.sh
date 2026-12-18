@@ -19,6 +19,9 @@ reponame="glpi"
 corepack_version=0.37.0
 glpi_image="docker.io/glpi/glpi:12.0.3"
 mariadb_image="docker.io/mariadb:12.3.4"
+# Package deployment plugin, shipped in the image so nodes without Internet can enable it
+# renovate: datasource=github-releases packageName=glpi-project/glpi-inventory-plugin
+glpiinventory_version=1.7.0
 
 # Show the GLPI version in the About page: the module version does not tell it
 metadata_file="ui/public/metadata.json"
@@ -52,6 +55,9 @@ buildah run \
 
 # Add imageroot directory to the container image
 buildah add "${container}" imageroot /imageroot
+buildah add "${container}" \
+    "https://github.com/glpi-project/glpi-inventory-plugin/releases/download/${glpiinventory_version}/glpi-glpiinventory-${glpiinventory_version}.tar.bz2" \
+    "/imageroot/glpi/glpiinventory-${glpiinventory_version}.tar.bz2"
 buildah add "${container}" ui/dist /ui
 
 buildah config --entrypoint=/ \

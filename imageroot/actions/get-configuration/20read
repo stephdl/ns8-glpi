@@ -25,6 +25,11 @@ config = {
     "mail_from": os.getenv("MAIL_FROM", ""),
     "language": os.getenv("GLPI_LANGUAGE", "en_GB"),
     "admin_password_set": os.getenv("ADMIN_PASSWORD_SET") == "True",
+    # Missing on instances created before these settings: the module does not manage them
+    "inventory": os.getenv("INVENTORY", "unmanaged"),
+    "inventory_auth": os.getenv("INVENTORY_AUTH", "client_credentials"),
+    "deploy": os.getenv("DEPLOY", "unmanaged"),
+    "agent_remote_trigger": os.getenv("AGENT_REMOTE_TRIGGER") == "True",
     "user_domains_list": sorted(Ldapproxy().get_domains_list()),
     "smarthost": {
         "enabled": smarthost["enabled"] and smarthost["host"] != "",

@@ -18,3 +18,10 @@ agent.set_env("ADMIN_GROUP", data["admin_group"] if data["user_domain"] else "")
 agent.set_env("LDAP_SYNC", data["ldap_sync"] and data["user_domain"] != "")
 agent.set_env("MAIL_FROM", data["mail_from"])
 agent.set_env("GLPI_LANGUAGE", data["language"])
+
+# Optional: older callers do not send them, the current values stay
+for field, evar in (("inventory", "INVENTORY"), ("inventory_auth", "INVENTORY_AUTH"), ("deploy", "DEPLOY")):
+    if field in data:
+        agent.set_env(evar, data[field])
+if "agent_remote_trigger" in data:
+    agent.set_env("AGENT_REMOTE_TRIGGER", data["agent_remote_trigger"])
