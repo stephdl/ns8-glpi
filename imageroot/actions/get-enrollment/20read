@@ -28,6 +28,9 @@ def server_address():
 
 def certificate_fingerprint(host):
     """SHA-256 of the certificate Traefik serves for the host, in the agent ssl-fingerprint format."""
+    # A clone has no host until it gets a new one, and TLS refuses an empty server name
+    if not host:
+        return ""
     context = ssl.create_default_context()
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
@@ -35,7 +38,7 @@ def certificate_fingerprint(host):
         with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
             with context.wrap_socket(sock, server_hostname=host) as tls:
                 return "sha256$" + hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest()
-    except OSError as ex:
+    except (OSError, ValueError) as ex:
         print(agent.SD_WARNING + f"Cannot read the certificate of {host}: {ex}", file=sys.stderr)
         return ""
 
