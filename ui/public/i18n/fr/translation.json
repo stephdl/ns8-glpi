@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Activez le déploiement de paquets dans les paramètres pour mettre à jour tous les ordinateurs depuis GLPI. D'ici là, lancez la commande sur chaque ordinateur.",
     "go_to_enrollment": "Aller à l'enrôlement",
     "search_keys": "Rechercher des clés d'enrôlement",
-    "description": "Ordinateurs qui ont envoyé un inventaire à GLPI",
-    "silent": "Silencieux"
+    "description": "Agents qui ont contacté GLPI et les ordinateurs qu'ils inventorient",
+    "silent": "Silencieux",
+    "no_inventory": "Aucun inventaire"
   },
   "enrollment": {
     "title": "Enrôlement",

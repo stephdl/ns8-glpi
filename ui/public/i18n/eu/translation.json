@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Gaitu paketeen hedapena ezarpenetan ordenagailu guztiak GLPItik eguneratzeko. Bitartean, exekutatu komandoa ordenagailu bakoitzean.",
     "go_to_enrollment": "Joan erregistrora",
     "search_keys": "Bilatu erregistro-gakoak",
-    "description": "GLPIra inbentario bat bidali duten ordenagailuak",
-    "silent": "Isilik"
+    "description": "GLPIrekin harremanetan jarri diren agenteak eta inbentariatzen dituzten ordenagailuak",
+    "silent": "Isilik",
+    "no_inventory": "Inbentariorik ez"
   },
   "enrollment": {
     "title": "Erregistroa",

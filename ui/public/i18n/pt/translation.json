@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Ligue a implementação de pacotes nas definições para atualizar todos os computadores a partir do GLPI. Até lá, execute o comando em cada computador.",
     "go_to_enrollment": "Ir para o registo",
     "search_keys": "Pesquisar chaves de registo",
-    "description": "Computadores que enviaram um inventário ao GLPI",
-    "silent": "Sem atividade"
+    "description": "Agentes que contactaram o GLPI e os computadores que inventariam",
+    "silent": "Sem atividade",
+    "no_inventory": "Sem inventário"
   },
   "enrollment": {
     "title": "Registo",

@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Attiva la distribuzione dei pacchetti nelle impostazioni per aggiornare tutti i computer da GLPI. Fino ad allora, esegui il comando su ogni computer.",
     "go_to_enrollment": "Vai alla registrazione",
     "search_keys": "Cerca chiavi di registrazione",
-    "description": "Computer che hanno inviato un inventario a GLPI",
-    "silent": "Silenzioso"
+    "description": "Agent che hanno contattato GLPI e i computer che inventariano",
+    "silent": "Silenzioso",
+    "no_inventory": "Nessun inventario"
   },
   "enrollment": {
     "title": "Registrazione",

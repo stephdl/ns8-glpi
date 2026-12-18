@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Active el despliegue de paquetes en la configuración para actualizar todos los equipos desde GLPI. Mientras tanto, ejecute el comando en cada equipo.",
     "go_to_enrollment": "Ir al registro",
     "search_keys": "Buscar claves de registro",
-    "description": "Equipos que enviaron un inventario a GLPI",
-    "silent": "Sin actividad"
+    "description": "Agentes que contactaron con GLPI y los equipos que inventarían",
+    "silent": "Sin actividad",
+    "no_inventory": "Sin inventario"
   },
   "enrollment": {
     "title": "Registro",

@@ -285,8 +285,9 @@
     "update_fleet_needs_deploy_description": "Schalten Sie die Paketverteilung in den Einstellungen ein, um alle Computer aus GLPI zu aktualisieren. Bis dahin führen Sie den Befehl auf jedem Computer aus.",
     "go_to_enrollment": "Zur Registrierung",
     "search_keys": "Registrierungsschlüssel suchen",
-    "description": "Computer, die ein Inventar an GLPI gesendet haben",
-    "silent": "Still"
+    "description": "Agenten, die GLPI kontaktiert haben, und die Computer, die sie inventarisieren",
+    "silent": "Still",
+    "no_inventory": "Kein Inventar"
   },
   "enrollment": {
     "title": "Registrierung",
