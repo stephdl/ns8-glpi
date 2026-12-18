@@ -65,6 +65,10 @@ fi
 git_ref_file="$(mktemp)"
 printf '%s\n' "${git_ref}" > "${git_ref_file}"
 buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-ref
+# The ref exists only in the repository that built it: a fork must serve its own scripts
+git_repo="${GITHUB_REPOSITORY:-$(git remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##' || true)}"
+printf '%s\n' "${git_repo}" > "${git_ref_file}"
+buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-repo
 rm -f "${git_ref_file}"
 buildah add "${container}" \
     "https://github.com/glpi-project/glpi-inventory-plugin/releases/download/${glpiinventory_version}/glpi-glpiinventory-${glpiinventory_version}.tar.bz2" \
