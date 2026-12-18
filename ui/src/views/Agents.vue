@@ -10,6 +10,7 @@
       </cv-column>
     </cv-row>
     <AgentEnrollmentModal ref="enrollment" />
+    <AgentUpdateModal ref="update" />
     <cv-row v-if="error.removeKey">
       <cv-column>
         <NsInlineNotification
@@ -181,6 +182,17 @@
               @click="refresh"
               >{{ $t("agents.refresh") }}</NsButton
             >
+            <NsButton
+              kind="tertiary"
+              :icon="Upgrade20"
+              :disabled="!enrollment"
+              @click="$refs.update.show(enrollment, outdatedCount)"
+              >{{
+                outdatedCount
+                  ? $t("agents.update_agents_count", { count: outdatedCount })
+                  : $t("agents.update_agents")
+              }}</NsButton
+            >
           </div>
           <NsDataTable
             :allRows="agents"
@@ -233,9 +245,15 @@
                   <template v-else>{{ row.name }}</template>
                 </cv-data-table-cell>
                 <cv-data-table-cell>{{ row.tag || "-" }}</cv-data-table-cell>
-                <cv-data-table-cell>{{
-                  row.version || "-"
-                }}</cv-data-table-cell>
+                <cv-data-table-cell>
+                  {{ row.version || "-" }}
+                  <NsTag
+                    v-if="isOutdated(row.version)"
+                    :label="$t('agents.outdated')"
+                    kind="warm-gray"
+                    size="sm"
+                  />
+                </cv-data-table-cell>
                 <cv-data-table-cell>{{
                   row.remote_addr || "-"
                 }}</cv-data-table-cell>
@@ -332,10 +350,12 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import AgentEnrollmentModal from "@/components/AgentEnrollmentModal";
+import AgentUpdateModal from "@/components/AgentUpdateModal";
+import { isOutdated } from "@/agentVersion";
 
 export default {
   name: "Agents",
-  components: { AgentEnrollmentModal },
+  components: { AgentEnrollmentModal, AgentUpdateModal },
   mixins: [
     TaskService,
     IconService,
@@ -394,6 +414,9 @@ export default {
     i18nAgentColumns() {
       return this.agentColumns.map((column) => this.$t("agents.col_" + column));
     },
+    outdatedCount() {
+      return this.agents.filter((agent) => isOutdated(agent.version)).length;
+    },
     usesKeys() {
       return this.enrollment.auth_required === "client_credentials";
     },
@@ -445,6 +468,7 @@ export default {
     next();
   },
   methods: {
+    isOutdated,
     refresh() {
       this.getEnrollment();
       this.listAgents();

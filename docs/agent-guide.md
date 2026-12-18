@@ -30,7 +30,7 @@ Open the **Settings** page of the instance, section **Agents and inventory**.
   client, one per customer or site, and you can remove one without touching the others.
   **Shared login** gives every agent the same user name and password. **No authentication** lets
   anyone who reaches the host name send fake computers.
-- **Package deployment**: installs and activates the GLPI Inventory plugin. See section 4.
+- **Package deployment**: installs and activates the GLPI Inventory plugin. See section 5.
 
 New instances start with the inventory enabled, enrollment keys, and deployment disabled.
 
@@ -101,7 +101,28 @@ self-signed certificate, the pinned fingerprint matches. That certificate belong
 lasts 10 years. A restore on another node, or a new Traefik, gives a new one: the computers
 installed without Let's Encrypt then need the install command again.
 
-## 4. Deploy an application
+## 4. Update the agents
+
+The install commands give the agent version of the module. When a new module release raises it,
+the **Agents** list tags the older agents **Outdated**, and the Status page counts them. An agent
+never updates by itself: the installer sets local packages, outside any repository.
+
+Click **Update agents** on the **Agents** page. The commands need no secret: the computer keeps
+its key, tag and settings. They do nothing on a computer already up to date.
+
+- **One computer**: run the command as for the install. It ends with
+  `GLPI Agent updated from 1.21 to 1.23`.
+- **Every computer, with GLPI deploy**: create a package with one **Command** action for each
+  system, the command line of the page, and the check **Return code is equal to** `0`. Send it
+  with a task to all the computers, or to a group. The agent replaces itself, so the command only
+  schedules the update 30 seconds later, with `systemd-run` on Linux, a scheduled task on Windows,
+  and a background shell on macOS. The job ends with success at once, then the agent shows its
+  new version at its next contact. Keep the task active: a computer that was off gets the update
+  at its next contact, the others do nothing.
+
+On Debian and Ubuntu the installer refuses to install an older version over a newer one.
+
+## 5. Deploy an application
 
 Package deployment lets GLPI install, update or remove software on the computers. It runs
 commands as root or SYSTEM on every agent, so give the GLPI deployment rights only to trusted
@@ -172,7 +193,7 @@ In the main form of the package, pick a group in
 **Enable deploy on demand for the following group**. The users of that group then find the
 package in the simplified interface of GLPI, and install it on their own computer.
 
-## 5. Request an inventory from GLPI
+## 6. Request an inventory from GLPI
 
 GLPI can ask an agent for an inventory now, from the **Request inventory** button of a computer.
 The install commands already allow it, for this server only. Open port 62354/tcp on the computer

@@ -242,6 +242,13 @@ function cmd_health(): array
             'active_1d' => $count(Agent::getTable(), ['last_contact' => ['>=', $since(1)]]),
             'silent_7d' => $count(Agent::getTable(), ['OR' => [['last_contact' => null], ['last_contact' => ['<', $since(7)]]]]),
         ],
+        // The UI knows the version of its install commands, it tells which agents are behind
+        // An object even when empty: json_encode gives [] for an empty array
+        'agent_versions' => (object) iterator_to_array((function () use ($DB) {
+            foreach ($DB->request(['SELECT' => ['version'], 'COUNT' => 'cpt', 'FROM' => Agent::getTable(), 'GROUPBY' => 'version']) as $row) {
+                yield (string) $row['version'] => (int) $row['cpt'];
+            }
+        })()),
         'inventory_enabled' => (bool) ($config['enabled_inventory'] ?? false),
         'auth_required'     => (string) ($config['auth_required'] ?? ''),
         'deploy_plugin'     => deploy_plugin_state(),

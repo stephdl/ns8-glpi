@@ -489,6 +489,7 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import ModuleTask from "@/mixins/moduleTask";
+import { isOutdated } from "@/agentVersion";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 import Laptop32 from "@carbon/icons-vue/es/laptop/32";
 import InventoryManagement32 from "@carbon/icons-vue/es/inventory-management/32";
@@ -621,8 +622,15 @@ export default {
       const minutes = Math.max(0, Math.round((Date.now() / 1000 - last) / 60));
       return this.$tc("status.cron_last_run", minutes, { minutes });
     },
+    outdatedAgents() {
+      const versions = (this.health && this.health.agent_versions) || {};
+      return Object.keys(versions)
+        .filter((version) => isOutdated(version))
+        .reduce((total, version) => total + versions[version], 0);
+    },
     healthParams() {
       return {
+        outdated: this.outdatedAgents,
         silent: this.health.agents.silent_7d,
         failing: this.health.notifications.failing,
       };
@@ -641,6 +649,9 @@ export default {
         !["client_credentials", "basic_auth", "none"].includes(h.auth_required)
       ) {
         warnings.push("warning_auth_unset");
+      }
+      if (this.outdatedAgents) {
+        warnings.push("warning_outdated_agents");
       }
       if (h.agents.silent_7d) {
         warnings.push("warning_silent_agents");

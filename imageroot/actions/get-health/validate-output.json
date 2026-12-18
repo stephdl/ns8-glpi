@@ -26,6 +26,10 @@
             "cron": {
                 "last_run": 1797614280,
                 "failed_tasks": []
+            },
+            "agent_versions": {
+                "1.21-1": 11,
+                "1.20-1": 1
             }
         },
         {
@@ -121,6 +125,13 @@
                         "type": "string"
                     }
                 }
+            }
+        },
+        "agent_versions": {
+            "type": "object",
+            "description": "Number of agents for each reported version, such as 1.21-1",
+            "additionalProperties": {
+                "type": "integer"
             }
         }
     }

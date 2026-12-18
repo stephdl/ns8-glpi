@@ -60,7 +60,9 @@
     "warning_failing_emails_title": "GLPI cannot send emails",
     "warning_failing_emails_description": "{failing} emails failed to send. Check the cluster smarthost.",
     "warning_cron_stopped_title": "GLPI automatic actions are not running",
-    "warning_cron_stopped_description": "Emails, deploy jobs and cleanups wait until they run again. Restart the application."
+    "warning_cron_stopped_description": "Emails, deploy jobs and cleanups wait until they run again. Restart the application.",
+    "warning_outdated_agents_title": "Outdated agents",
+    "warning_outdated_agents_description": "{outdated} agents run an older GLPI Agent than the install commands. The Agents page gives the update commands."
   },
   "settings": {
     "title": "Settings",
@@ -256,6 +258,17 @@
     "regenerate_confirm_description": "The current secret stops working at once. Every computer installed with it must be installed again with the new commands.",
     "regenerate_confirm": "Regenerate now",
     "regenerate_task": "Regenerate agent credentials {name}",
-    "ssl_fingerprint": "Pinned certificates"
+    "ssl_fingerprint": "Pinned certificates",
+    "outdated": "Outdated",
+    "update_agents": "Update agents",
+    "update_agents_count": "Update agents ({count} outdated)",
+    "update_title": "Update the agents",
+    "update_intro": "The install commands give GLPI Agent {version}. {count} agents run an older version. An update keeps their key, tag and settings.",
+    "update_one_title": "One computer",
+    "update_one_description": "Run as for the install. No secret is needed: the computer keeps its settings.",
+    "update_fleet_title": "Every computer, with GLPI deploy",
+    "update_fleet_description": "In GLPI, create a package with one Command action for each system, with this command line and the check Return code is equal to 0. Send it with a task to the computers. A computer already up to date does nothing. The update starts 30 seconds after the job, so the job ends with success, then the agent shows its new version at its next contact.",
+    "update_fleet_needs_deploy_title": "Package deployment is off",
+    "update_fleet_needs_deploy_description": "Turn package deployment on in Settings to update every computer from GLPI. Until then, run the command on each computer."
   }
 }
