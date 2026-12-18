@@ -111,7 +111,9 @@ if (-not $Update) {
     # Only an administrator may read the secret
     $acl = Get-Acl $key
     $acl.SetAccessRuleProtection($true, $false)
-    foreach ($who in @("BUILTIN\Administrators", "NT AUTHORITY\SYSTEM")) {
+    # SIDs of Administrators and SYSTEM: their names are translated on a non-English Windows
+    foreach ($sid in @("S-1-5-32-544", "S-1-5-18")) {
+        $who = New-Object Security.Principal.SecurityIdentifier($sid)
         $rule = New-Object Security.AccessControl.RegistryAccessRule($who, "FullControl", "ContainerInherit", "None", "Allow")
         $acl.AddAccessRule($rule)
     }
