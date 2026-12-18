@@ -35,20 +35,48 @@
           <cv-form @submit.prevent="configureModule">
             <!-- web access -->
             <h4 class="mg-bottom-md">{{ $t("settings.web_access") }}</h4>
+            <template v-if="agentsCount">
+              <NsInlineNotification
+                kind="info"
+                :title="$t('settings.host_locked_title')"
+                :description="
+                  $t('settings.host_locked_description', {
+                    count: agentsCount,
+                  })
+                "
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsCheckbox
+                :label="$t('settings.host_unlock')"
+                v-model="isHostUnlocked"
+                value="hostUnlock"
+                :disabled="stillLoading"
+                class="mg-bottom"
+              />
+              <NsInlineNotification
+                v-if="isHostUnlocked"
+                kind="warning"
+                :title="$t('settings.host_unlocked_title')"
+                :description="$t('settings.host_unlocked_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </template>
             <NsTextInput
               :label="$t('settings.glpi_fqdn')"
               placeholder="glpi.example.org"
               v-model.trim="host"
               class="mg-bottom"
               :invalid-message="$t(error.host)"
-              :disabled="stillLoading"
+              :disabled="stillLoading || isHostLocked"
               ref="host"
             />
             <NsToggle
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
               v-model="isLetsEncryptEnabled"
-              :disabled="stillLoading"
+              :disabled="stillLoading || isHostLocked"
               class="mg-bottom"
             >
               <template #tooltip>
@@ -471,6 +499,8 @@ export default {
       smarthost: { enabled: false, host: "" },
       mailFrom: "",
       inventory: "unmanaged",
+      agentsCount: 0,
+      isHostUnlocked: false,
       inventoryAuth: "client_credentials",
       deploy: "unmanaged",
       loading: {
@@ -499,6 +529,10 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    // Agents keep the host name and the certificate fingerprint: changing either cuts them off
+    isHostLocked() {
+      return this.agentsCount > 0 && !this.isHostUnlocked;
+    },
     stillLoading() {
       return (
         this.loading.getConfiguration ||
@@ -694,6 +728,8 @@ export default {
       this.smarthost = config.smarthost;
       this.mailFrom = config.mail_from;
       this.inventory = config.inventory;
+      this.agentsCount = config.agents_count;
+      this.isHostUnlocked = false;
       this.inventoryAuth = config.inventory_auth;
       this.deploy = config.deploy;
       this.isChangePassword = false;

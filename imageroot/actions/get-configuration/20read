@@ -27,6 +27,8 @@ config = {
     "language": os.getenv("GLPI_LANGUAGE", "en_GB"),
     "admin_password_set": os.getenv("ADMIN_PASSWORD_SET") == "True",
     **glpi_agents.agent_settings(),
+    # Agents keep the host name and the certificate fingerprint: the UI locks both once agents exist
+    "agents_count": len(glpi_agents.run("list-agents")["agents"]) if glpi_agents.is_running() else 0,
     "user_domains_list": sorted(Ldapproxy().get_domains_list()),
     "smarthost": {
         "enabled": smarthost["enabled"] and smarthost["host"] != "",

@@ -24,7 +24,8 @@
             },
             "inventory": "enabled",
             "inventory_auth": "client_credentials",
-            "deploy": "disabled"
+            "deploy": "disabled",
+            "agents_count": 2
         }
     ],
     "type": "object",
@@ -42,7 +43,8 @@
         "smarthost",
         "inventory",
         "inventory_auth",
-        "deploy"
+        "deploy",
+        "agents_count"
     ],
     "properties": {
         "host": {
@@ -118,6 +120,10 @@
                 "enabled",
                 "disabled"
             ]
+        },
+        "agents_count": {
+            "type": "integer",
+            "description": "Agents known to GLPI, 0 while GLPI is stopped"
         }
     }
 }

@@ -238,6 +238,9 @@ Check an enrollment key lets an agent in
     ${agents} =    Run task    module/${module_id}/list-agents    {}
     ${names} =    Evaluate    [a["name"] for a in $agents["agents"]]
     Should Contain    ${names}    ci-agent-2026
+    # The settings page locks the host name once GLPI knows an agent
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    Should Be True    ${config['agents_count']} >= 1
 
 Check a removed key is refused
     Run task    module/${module_id}/remove-enrollment-key    {"id":${key['id']}}
@@ -247,18 +250,26 @@ Check a removed key is refused
     Should Be Empty    ${enrollment['keys']}
 
 Check get-enrollment gives no secret
-    # The reader role may run get-* actions: secrets come only from reveal-agent-credentials
+    # The reader role may run get-* actions: a secret shows only at creation or regeneration
     ${key} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci-reader"}
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
     ${output} =    Evaluate    json.dumps($enrollment)    modules=json
     Should Not Contain    ${output}    ${key['client_secret']}
-    ${secret} =    Run task    module/${module_id}/reveal-agent-credentials    {"id":${key['id']}}
-    Should Be Equal    ${secret['client_secret']}    ${key['client_secret']}
-    Run task    module/${module_id}/remove-enrollment-key    {"id":${key['id']}}
+    Set Suite Variable    ${reader_key}    ${key}
+
+Check a regenerated key replaces the old secret
+    ${new} =    Run task    module/${module_id}/regenerate-agent-credentials    {"id":${reader_key['id']}}
+    Should Be Equal    ${new['client_id']}    ${reader_key['client_id']}
+    Should Not Be Equal    ${new['client_secret']}    ${reader_key['client_secret']}
+    ${output} =    Inventory token    ${reader_key}
+    Should End With    ${output}    401
+    ${output} =    Inventory token    ${new}
+    Should End With    ${output}    200
+    Run task    module/${module_id}/remove-enrollment-key    {"id":${reader_key['id']}}
 
 Check the generated basic authentication lets an agent in
     Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"basic_auth"}
-    ${secret} =    Run task    module/${module_id}/reveal-agent-credentials    {}
+    ${secret} =    Run task    module/${module_id}/regenerate-agent-credentials    {}
     ${output} =    Agent contact    -u '${secret['basic_auth_login']}:${secret['basic_auth_password']}'
     Should End With    ${output}    200
     ${output} =    Agent contact    -u '${secret['basic_auth_login']}:wrong-password'

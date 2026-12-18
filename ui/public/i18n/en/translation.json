@@ -108,7 +108,12 @@
     "deploy_enabled_title": "Agents run commands as administrator",
     "deploy_enabled_description": "The GLPI Inventory plugin lets GLPI install and remove software on every agent with deployment. Give the deployment rights only to trusted GLPI users. Agents get deploy jobs only from the plugin URL: agents installed before must have their server changed to the one shown on the Agents page. Disabling it later keeps the packages and tasks.",
     "deploy_requires_inventory": "Enable the inventory to use package deployment",
-    "deploy_requires_authentication": "Package deployment needs agent authentication"
+    "deploy_requires_authentication": "Package deployment needs agent authentication",
+    "host_locked_title": "Host name and certificate locked",
+    "host_locked_description": "{count} agents use this host name and its certificate. Changing either cuts them off from GLPI.",
+    "host_unlock": "Change them anyway",
+    "host_unlocked_title": "Every agent must be installed again",
+    "host_unlocked_description": "After the change, run the new install commands of the Agents page on every computer. Until then they send nothing to GLPI."
   },
   "about": {
     "title": "About"
@@ -131,7 +136,7 @@
     "list-agents": "List agents",
     "add-enrollment-key": "Add enrollment key",
     "remove-enrollment-key": "Remove enrollment key",
-    "reveal-agent-credentials": "Read agent credentials"
+    "regenerate-agent-credentials": "Regenerate agent credentials"
   },
   "error": {
     "error": "Error",
@@ -164,7 +169,7 @@
     "key_col_name": "Name",
     "key_col_agents": "Agents with this tag",
     "key_col_date_creation": "Created",
-    "show_commands": "Show install commands",
+    "show_commands": "Install commands",
     "remove_key": "Remove enrollment key",
     "remove_key_task": "Remove enrollment key {name}",
     "remove_key_warning": "Please read carefully",
@@ -195,7 +200,7 @@
     "enrollment_title": "Install GLPI Agent",
     "enrollment_title_key": "Install GLPI Agent with the key {name}",
     "enrollment_secret_title": "These commands contain the agent secret",
-    "enrollment_secret_description": "Share them only with the people who install the agents. Anyone with the secret can send inventories.",
+    "enrollment_secret_description": "Share them only with the people who install the agents. Copy them now: the secret will not show again, only a regeneration gives a new one.",
     "tag": "Agent tag",
     "tag_helper": "GLPI rules can use the tag to put computers in the right entity",
     "certificate_title": "The certificate is not from Let's Encrypt",
@@ -218,6 +223,13 @@
     "agent_version": "Agent version",
     "certificate_check": "Server certificate",
     "certificate_pin": "Trust only the current certificate (fingerprint)",
-    "certificate_skip": "Skip the certificate check"
+    "certificate_skip": "Skip the certificate check",
+    "secret_hidden_title": "The secret is shown only once",
+    "secret_hidden_description": "NethServer shows the secret only when it is made. To install more computers, regenerate it.",
+    "regenerate": "Regenerate the secret",
+    "regenerate_confirm_title": "Agents using the current secret will stop",
+    "regenerate_confirm_description": "The current secret stops working at once. Every computer installed with it must be installed again with the new commands.",
+    "regenerate_confirm": "Regenerate now",
+    "regenerate_task": "Regenerate agent credentials {name}"
   }
 }
