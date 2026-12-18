@@ -438,10 +438,41 @@ function grant_deploy_rights(): void
     logmsg('GLPI Inventory rights given to the Super-Admin profile');
 }
 
+function apply_cron_mode(): void
+{
+    global $DB;
+
+    // Once only: a task an admin puts back in internal mode afterwards stays so
+    $done = Config::getConfigurationValues('ns8', ['cron_external_mode']);
+    if (($done['cron_external_mode'] ?? '') === '1') {
+        return;
+    }
+
+    // The container cron runs external tasks only, internal ones wait for a page load.
+    // Same rule as GLPI_SYSTEM_CRON: watcher stays internal to notice a stopped cron.
+    $DB->update(
+        'glpi_crontasks',
+        ['mode' => CronTask::MODE_EXTERNAL],
+        [
+            'mode'      => CronTask::MODE_INTERNAL,
+            'name'      => ['!=', 'watcher'],
+            'allowmode' => ['&', CronTask::MODE_EXTERNAL],
+        ]
+    );
+    logmsg('Automatic actions moved to external mode: ' . $DB->affectedRows());
+    Config::setConfigurationValues('ns8', ['cron_external_mode' => '1']);
+}
+
 \Session::callAsSystem(function () {
     apply_general_config();
     // Before LDAP: an LDAP failure must not leave glpi/glpi and the demo accounts open
     apply_local_accounts();
+    // A cron failure must not keep the user domain from being applied
+    try {
+        apply_cron_mode();
+    } catch (\Throwable $e) {
+        logmsg('WARNING: automatic actions not moved to external mode: ' . $e->getMessage());
+    }
     apply_ldap();
     apply_inventory_config();
     apply_deploy_config();
