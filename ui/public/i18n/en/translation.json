@@ -264,7 +264,7 @@
     "ssl_fingerprint": "Pinned certificates",
     "outdated": "Outdated",
     "update_agents": "Update agents",
-    "update_agents_count": "Update agents ({count} outdated)",
+    "update_outdated": "Update 1 agent | Update {count} agents",
     "update_title": "Update the agents",
     "update_intro": "The install commands give GLPI Agent {version}. {count} agents run an older version. An update keeps their key, tag and settings.",
     "update_one_title": "One computer",

@@ -264,7 +264,7 @@
     "ssl_fingerprint": "Angeheftete Zertifikate",
     "outdated": "Veraltet",
     "update_agents": "Agenten aktualisieren",
-    "update_agents_count": "Agenten aktualisieren ({count} veraltet)",
+    "update_outdated": "1 Agenten aktualisieren | {count} Agenten aktualisieren",
     "update_title": "Agenten aktualisieren",
     "update_intro": "Die Installationsbefehle liefern GLPI Agent {version}. {count} Agenten verwenden eine ältere Version. Eine Aktualisierung behält Schlüssel, Tag und Einstellungen.",
     "update_one_title": "Ein Computer",

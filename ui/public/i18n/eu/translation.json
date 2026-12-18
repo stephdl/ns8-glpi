@@ -264,7 +264,7 @@
     "ssl_fingerprint": "Finkatutako ziurtagiriak",
     "outdated": "Zaharkitua",
     "update_agents": "Eguneratu agenteak",
-    "update_agents_count": "Eguneratu agenteak ({count} zaharkituta)",
+    "update_outdated": "Eguneratu agente 1 | Eguneratu {count} agente",
     "update_title": "Eguneratu agenteak",
     "update_intro": "Instalazio-komandoek GLPI Agent {version} ematen dute. {count} agentek bertsio zaharragoa dute. Eguneratzeak beren gakoa, etiketa eta ezarpenak gordetzen ditu.",
     "update_one_title": "Ordenagailu bat",

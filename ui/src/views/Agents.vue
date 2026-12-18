@@ -5,10 +5,24 @@
 <template>
   <cv-grid fullWidth>
     <cv-row>
-      <cv-column class="page-title">
+      <cv-column :md="4" :xlg="10" class="page-title">
         <h2>{{ $t("agents.title") }}</h2>
         <div class="title-description">
           {{ $t("agents.description") }}
+        </div>
+      </cv-column>
+      <cv-column :md="4" :xlg="6">
+        <div class="page-toolbar">
+          <NsButton
+            kind="secondary"
+            size="field"
+            :icon="Restart20"
+            :loading="loading.listAgents"
+            :disabled="loading.listAgents"
+            @click="refresh"
+            class="page-toolbar-item"
+            >{{ $t("agents.refresh") }}</NsButton
+          >
         </div>
       </cv-column>
     </cv-row>
@@ -28,21 +42,15 @@
         <NsTile light>
           <div class="toolbar">
             <NsButton
-              kind="ghost"
-              :icon="Restart20"
-              :loading="loading.listAgents"
-              :disabled="loading.listAgents"
-              @click="refresh"
-              >{{ $t("agents.refresh") }}</NsButton
-            >
-            <NsButton
-              kind="tertiary"
+              :kind="outdatedCount ? 'primary' : 'secondary'"
               :icon="Upgrade20"
               :disabled="!enrollment"
               @click="$refs.update.show(enrollment, outdatedCount)"
               >{{
                 outdatedCount
-                  ? $t("agents.update_agents_count", { count: outdatedCount })
+                  ? $tc("agents.update_outdated", outdatedCount, {
+                      count: outdatedCount,
+                    })
                   : $t("agents.update_agents")
               }}</NsButton
             >

@@ -264,7 +264,7 @@
     "ssl_fingerprint": "Certificats épinglés",
     "outdated": "Obsolète",
     "update_agents": "Mettre à jour les agents",
-    "update_agents_count": "Mettre à jour les agents ({count} obsolètes)",
+    "update_outdated": "Mettre à jour 1 agent | Mettre à jour {count} agents",
     "update_title": "Mettre à jour les agents",
     "update_intro": "Les commandes d'installation donnent GLPI Agent {version}. {count} agents utilisent une version plus ancienne. Une mise à jour conserve leur clé, leur tag et leurs réglages.",
     "update_one_title": "Un ordinateur",

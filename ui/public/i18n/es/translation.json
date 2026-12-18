@@ -264,7 +264,7 @@
     "ssl_fingerprint": "Certificados fijados",
     "outdated": "Obsoleto",
     "update_agents": "Actualizar los agentes",
-    "update_agents_count": "Actualizar los agentes ({count} obsoletos)",
+    "update_outdated": "Actualizar 1 agente | Actualizar {count} agentes",
     "update_title": "Actualizar los agentes",
     "update_intro": "Los comandos de instalación dan GLPI Agent {version}. {count} agentes usan una versión más antigua. Una actualización conserva su clave, etiqueta y configuración.",
     "update_one_title": "Un equipo",
