@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Install GLPI Agent on Linux or macOS and link it to the ns8-glpi module. The Agents page of the
+# Install GLPI Agent on Linux or macOS and link it to the ns8-glpi module. The Enrollment page of the
 # module shows the command to run, with the tag of its own release in the URL:
 #
 #   curl -fsSL https://raw.githubusercontent.com/stephdl/ns8-glpi/<tag>/scripts/enroll.sh \
@@ -85,8 +85,8 @@ installed_version() {
 
 current=$(installed_version)
 if [ "$update" = 1 ]; then
-    [ -n "$current" ] || fail "GLPI Agent is not installed: use the install command of the Agents page"
-    [ -f "$confdir/ns8.cfg" ] || fail "this agent was not installed from the Agents page"
+    [ -n "$current" ] || fail "GLPI Agent is not installed: use the install command of the Enrollment page"
+    [ -f "$confdir/ns8.cfg" ] || fail "this agent was not installed from the Enrollment page"
     if [ "$current" = "$version" ]; then
         echo "GLPI Agent $version is already installed"
         exit 0
@@ -173,7 +173,7 @@ grep -E "\[error\]" "$log" >&2 || tail -5 "$log" >&2
 if grep -qE "401 Unauthorized|Authorization header required|Wrong login or password" "$log"; then
     fail "GLPI refused the credentials: the key was removed or its secret regenerated"
 elif grep -q "certificate verify failed" "$log"; then
-    fail "the GLPI certificate changed: run the new command of the Agents page"
+    fail "the GLPI certificate changed: run the new command of the Enrollment page"
 elif grep -qE "403 Forbidden|Inventory is disabled" "$log"; then
     fail "the inventory is disabled in GLPI"
 fi

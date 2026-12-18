@@ -9,18 +9,7 @@
         <h2>{{ $t("agents.title") }}</h2>
       </cv-column>
     </cv-row>
-    <AgentEnrollmentModal ref="enrollment" />
     <AgentUpdateModal ref="update" />
-    <cv-row v-if="error.removeKey">
-      <cv-column>
-        <NsInlineNotification
-          kind="error"
-          :title="$t('action.remove-enrollment-key')"
-          :description="error.removeKey"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
     <cv-row v-if="error.getEnrollment">
       <cv-column>
         <NsInlineNotification
@@ -31,148 +20,9 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="enrollment && inventoryNotice">
-      <cv-column>
-        <NsInlineNotification
-          :kind="inventoryNotice.kind"
-          :title="$t(inventoryNotice.title)"
-          :description="$t(inventoryNotice.description)"
-          :actionLabel="$t('agents.go_to_settings')"
-          @action="goToAppPage(instanceName, 'settings')"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
-    <cv-row v-if="enrollment && enrollment.deploy_plugin.active">
-      <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('agents.deploy_active_title')"
-          :description="
-            $t('agents.deploy_active_description', {
-              version: enrollment.deploy_plugin.version,
-            })
-          "
-          :actionLabel="$t('agents.open_packages')"
-          @action="openGlpi('/plugins/glpiinventory/front/deploypackage.php')"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
     <cv-row>
       <cv-column>
         <NsTile light>
-          <h4 class="mg-bottom-md">{{ $t("agents.enrollment") }}</h4>
-          <cv-skeleton-text
-            v-if="loading.getEnrollment && !enrollment"
-            :paragraph="true"
-            :line-count="3"
-          />
-          <template v-else-if="enrollment && usesKeys">
-            <p class="mg-bottom-md">{{ $t("agents.keys_description") }}</p>
-            <div class="toolbar">
-              <NsButton kind="primary" :icon="Add20" @click="showAddKeyModal">{{
-                $t("agents.add_key")
-              }}</NsButton>
-            </div>
-            <NsDataTable
-              :allRows="enrollment.keys"
-              :columns="i18nKeyColumns"
-              :rawColumns="keyColumns"
-              :sortable="true"
-              :pageSizes="[10, 25, 50]"
-              :overflow-menu="true"
-              :isLoading="loading.getEnrollment"
-              :skeletonRows="2"
-              :itemsPerPageLabel="core.$t('pagination.items_per_page')"
-              :rangeOfTotalItemsLabel="
-                core.$t('pagination.range_of_total_items')
-              "
-              :ofTotalPagesLabel="core.$t('pagination.of_total_pages')"
-              :backwardText="core.$t('pagination.previous_page')"
-              :forwardText="core.$t('pagination.next_page')"
-              :pageNumberLabel="core.$t('pagination.page_number')"
-              @updatePage="keysPage = $event"
-            >
-              <template slot="empty-state">
-                <NsEmptyState :title="$t('agents.no_keys')">
-                  <template #description>
-                    <div class="mg-bottom-md">
-                      {{ $t("agents.no_keys_description") }}
-                    </div>
-                    <NsButton
-                      kind="primary"
-                      :icon="Add20"
-                      @click="showAddKeyModal"
-                      >{{ $t("agents.add_key") }}</NsButton
-                    >
-                  </template>
-                </NsEmptyState>
-              </template>
-              <template slot="data">
-                <cv-data-table-row
-                  v-for="(row, rowIndex) in keysPage"
-                  :key="`${rowIndex}`"
-                  :value="`${rowIndex}`"
-                >
-                  <cv-data-table-cell>
-                    <cv-link href="#" @click.prevent="showCommands(row)">{{
-                      row.name
-                    }}</cv-link>
-                  </cv-data-table-cell>
-                  <cv-data-table-cell>{{
-                    agentsByTag[row.name] || 0
-                  }}</cv-data-table-cell>
-                  <cv-data-table-cell>{{
-                    formatDateTime(row.date_creation)
-                  }}</cv-data-table-cell>
-                  <cv-data-table-cell class="table-overflow-menu-cell">
-                    <cv-overflow-menu flip-menu class="table-overflow-menu">
-                      <cv-overflow-menu-item @click="showCommands(row)">
-                        <NsMenuItem
-                          :icon="Launch20"
-                          :label="$t('agents.show_commands')"
-                        />
-                      </cv-overflow-menu-item>
-                      <NsMenuDivider />
-                      <cv-overflow-menu-item
-                        danger
-                        @click="showRemoveKeyModal(row)"
-                      >
-                        <NsMenuItem
-                          :icon="TrashCan20"
-                          :label="$t('agents.remove_key')"
-                        />
-                      </cv-overflow-menu-item>
-                    </cv-overflow-menu>
-                  </cv-data-table-cell>
-                </cv-data-table-row>
-              </template>
-            </NsDataTable>
-          </template>
-          <template v-else-if="enrollment">
-            <p class="mg-bottom-md">
-              {{
-                enrollment.auth_required === "basic_auth"
-                  ? $t("agents.shared_login_description")
-                  : $t("agents.no_auth_description")
-              }}
-            </p>
-            <NsButton
-              kind="primary"
-              :icon="Launch20"
-              :disabled="!enrollment.inventory_enabled"
-              @click="showCommands(null)"
-              >{{ $t("agents.show_commands") }}</NsButton
-            >
-          </template>
-        </NsTile>
-      </cv-column>
-    </cv-row>
-    <cv-row>
-      <cv-column>
-        <NsTile light>
-          <h4 class="mg-bottom-md">{{ $t("agents.agents") }}</h4>
           <div class="toolbar">
             <NsButton
               kind="secondary"
@@ -223,7 +73,15 @@
             <template slot="empty-state">
               <NsEmptyState :title="$t('agents.no_agents')">
                 <template #description>
-                  {{ $t("agents.no_agents_description") }}
+                  <div class="mg-bottom-md">
+                    {{ $t("agents.no_agents_description") }}
+                  </div>
+                  <NsButton
+                    kind="ghost"
+                    :icon="ArrowRight20"
+                    @click="goToAppPage(instanceName, 'enrollment')"
+                    >{{ $t("agents.go_to_enrollment") }}</NsButton
+                  >
                 </template>
               </NsEmptyState>
             </template>
@@ -281,61 +139,6 @@
         </NsTile>
       </cv-column>
     </cv-row>
-    <NsModal
-      size="default"
-      :visible="isShownAddKeyModal"
-      :primary-button-disabled="loading.addKey"
-      :isLoading="loading.addKey"
-      @modal-hidden="isShownAddKeyModal = false"
-      @primary-click="addKey"
-    >
-      <template slot="title">{{ $t("agents.add_key") }}</template>
-      <template slot="content">
-        <p class="mg-bottom-md">{{ $t("agents.add_key_description") }}</p>
-        <cv-form @submit.prevent="addKey">
-          <NsTextInput
-            v-model.trim="newKeyName"
-            :label="$t('agents.key_name')"
-            :helper-text="$t('agents.key_name_helper')"
-            :invalid-message="$t(error.name)"
-            :disabled="loading.addKey"
-            ref="name"
-          />
-        </cv-form>
-        <NsInlineNotification
-          v-if="error.addKey"
-          kind="error"
-          :title="$t('action.add-enrollment-key')"
-          :description="error.addKey"
-          :showCloseButton="false"
-        />
-      </template>
-      <template slot="secondary-button">{{
-        core.$t("common.cancel")
-      }}</template>
-      <template slot="primary-button">{{ $t("agents.add_key") }}</template>
-    </NsModal>
-    <NsDangerDeleteModal
-      :isShown="!!keyToRemove"
-      :name="keyToRemove ? keyToRemove.name : ''"
-      :title="$t('agents.remove_key')"
-      :warning="$t('agents.remove_key_warning')"
-      :description="
-        $t('agents.remove_key_description', {
-          name: keyToRemove ? keyToRemove.name : '',
-        })
-      "
-      :typeToConfirm="
-        $t('agents.remove_key_type_to_confirm', {
-          name: keyToRemove ? keyToRemove.name : '',
-        })
-      "
-      :deleteLabel="$t('agents.remove_key')"
-      :cancelLabel="core.$t('common.cancel')"
-      :loading="loading.removeKey"
-      @hide="keyToRemove = null"
-      @confirmDelete="removeKey"
-    />
   </cv-grid>
 </template>
 
@@ -349,13 +152,12 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
-import AgentEnrollmentModal from "@/components/AgentEnrollmentModal";
 import AgentUpdateModal from "@/components/AgentUpdateModal";
 import { isOutdated } from "@/agentVersion";
 
 export default {
   name: "Agents",
-  components: { AgentEnrollmentModal, AgentUpdateModal },
+  components: { AgentUpdateModal },
   mixins: [
     TaskService,
     IconService,
@@ -375,9 +177,7 @@ export default {
       urlCheckInterval: null,
       enrollment: null,
       agents: [],
-      keysPage: [],
       agentsPage: [],
-      keyColumns: ["name", "agents", "date_creation"],
       agentColumns: [
         "name",
         "tag",
@@ -386,72 +186,23 @@ export default {
         "last_contact",
         "tasks",
       ],
-      isShownAddKeyModal: false,
-      newKeyName: "",
-      keyToRemove: null,
       loading: {
         getEnrollment: false,
         listAgents: false,
-        addKey: false,
-        removeKey: false,
       },
       error: {
         getEnrollment: "",
         listAgents: "",
-        addKey: "",
-        removeKey: "",
-        name: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
-    i18nKeyColumns() {
-      return this.keyColumns.map((column) =>
-        this.$t("agents.key_col_" + column)
-      );
-    },
     i18nAgentColumns() {
       return this.agentColumns.map((column) => this.$t("agents.col_" + column));
     },
     outdatedCount() {
       return this.agents.filter((agent) => isOutdated(agent.version)).length;
-    },
-    usesKeys() {
-      return this.enrollment.auth_required === "client_credentials";
-    },
-    // Keys and agents are linked only by the tag the commands propose by default
-    agentsByTag() {
-      const counts = {};
-      for (const agent of this.agents) {
-        counts[agent.tag] = (counts[agent.tag] || 0) + 1;
-      }
-      return counts;
-    },
-    inventoryNotice() {
-      const e = this.enrollment;
-      if (!e.inventory_enabled) {
-        return {
-          kind: "warning",
-          title: "agents.inventory_disabled_title",
-          description: "agents.inventory_disabled_description",
-        };
-      }
-      if (e.auth_required === "none") {
-        return {
-          kind: "warning",
-          title: "agents.no_auth_title",
-          description: "agents.no_auth_warning",
-        };
-      }
-      if (!["client_credentials", "basic_auth"].includes(e.auth_required)) {
-        return {
-          kind: "error",
-          title: "agents.auth_unset_title",
-          description: "agents.auth_unset_description",
-        };
-      }
-      return null;
     },
   },
   created() {
@@ -509,78 +260,6 @@ export default {
         completed: (output) => {
           this.agents = output.agents;
           this.loading.listAgents = false;
-        },
-        aborted: fail,
-        failed: fail,
-      });
-    },
-    showCommands(key, secret = null) {
-      this.$refs.enrollment.show(this.enrollment, key, secret);
-    },
-    showAddKeyModal() {
-      this.newKeyName = "";
-      this.error.addKey = "";
-      this.error.name = "";
-      this.isShownAddKeyModal = true;
-      this.$nextTick(() => this.focusElement("name"));
-    },
-    addKey() {
-      this.error.addKey = "";
-      this.error.name = "";
-      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(this.newKeyName)) {
-        this.error.name = "agents.key_name_invalid";
-        this.focusElement("name");
-        return;
-      }
-      this.loading.addKey = true;
-      const fail = (message) => {
-        this.error.addKey = message;
-        this.loading.addKey = false;
-      };
-      this.runModuleTask({
-        action: "add-enrollment-key",
-        data: { name: this.newKeyName },
-        completed: (key) => {
-          this.loading.addKey = false;
-          this.isShownAddKeyModal = false;
-          // The list keeps no secret, like the one get-enrollment returns
-          // eslint-disable-next-line no-unused-vars
-          const { client_secret, ...listed } = key;
-          this.enrollment.keys.push(listed);
-          // The only time the secret shows without a regeneration
-          this.showCommands(listed, key);
-        },
-        validationFailed: (errors) => {
-          this.loading.addKey = false;
-          this.error.name = "agents." + errors[0].error;
-          this.focusElement("name");
-        },
-        aborted: fail,
-        failed: fail,
-      });
-    },
-    showRemoveKeyModal(key) {
-      this.keyToRemove = key;
-    },
-    removeKey() {
-      this.loading.removeKey = true;
-      this.error.removeKey = "";
-      const fail = (message) => {
-        this.error.removeKey = message;
-        this.loading.removeKey = false;
-        this.keyToRemove = null;
-      };
-      this.runModuleTask({
-        action: "remove-enrollment-key",
-        data: { id: this.keyToRemove.id },
-        title: this.$t("agents.remove_key_task", {
-          name: this.keyToRemove.name,
-        }),
-        isNotificationHidden: false,
-        completed: () => {
-          this.loading.removeKey = false;
-          this.keyToRemove = null;
-          this.getEnrollment();
         },
         aborted: fail,
         failed: fail,

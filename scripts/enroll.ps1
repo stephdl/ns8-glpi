@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Install GLPI Agent on Windows and link it to the ns8-glpi module. The Agents page of the module
+# Install GLPI Agent on Windows and link it to the ns8-glpi module. The Enrollment page of the module
 # shows the command to run, with the tag of its own release in the URL:
 #
 #   & { $env:GLPI_AGENT_SECRET='<secret>'; try { & ([scriptblock]::Create((irm https://raw.githubusercontent.com/stephdl/ns8-glpi/<tag>/scripts/enroll.ps1))) -Server <url> -ClientId <id> -Tag <tag> -Fingerprint <sha256$...> } finally { Remove-Item Env:GLPI_AGENT_SECRET -ErrorAction SilentlyContinue } }
@@ -69,7 +69,7 @@ $current = Get-AgentVersion
 # 7z comes with the deploy feature only
 $hasDeploy = Test-Path "$agentDir\perl\bin\7z.exe"
 if ($Update) {
-    if (-not $current) { throw "GLPI Agent is not installed: use the install command of the Agents page" }
+    if (-not $current) { throw "GLPI Agent is not installed: use the install command of the Enrollment page" }
     if ($current -eq $Version) {
         Write-Host "GLPI Agent $Version is already installed"
         return
@@ -129,6 +129,6 @@ if ($log -match "New inventory") {
 Write-Host $log
 # The HTTP status with its reason: a bare number may be a size or an ID in the log
 if ($log -match "401 Unauthorized|Authorization header required|Wrong login or password") { throw "GLPI refused the credentials: the key was removed or its secret regenerated" }
-if ($log -match "certificate verify failed") { throw "the GLPI certificate changed: run the new command of the Agents page" }
+if ($log -match "certificate verify failed") { throw "the GLPI certificate changed: run the new command of the Enrollment page" }
 if ($log -match "403 Forbidden|Inventory is disabled") { throw "the inventory is disabled in GLPI" }
 throw "the first inventory failed"

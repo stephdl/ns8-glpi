@@ -36,7 +36,7 @@ New instances start with the inventory enabled, enrollment keys, and deployment 
 
 ## 2. Enroll a computer
 
-Open the **Agents** page of the instance.
+Open the **Enrollment** page of the instance.
 
 1. With enrollment keys, click **Add enrollment key** and give it a name, for example the
    customer or the site. The install commands open.
@@ -53,7 +53,7 @@ from GitHub. The script installs Perl when it is missing, as on a minimal Rocky 
 GLPI Agent from its GitHub releases, writes its settings in a file only root can read, and sends a
 first inventory. It ends with `GLPI Agent 1.21 is linked to ...`, or with the reason of the
 failure: refused credentials, changed certificate, inventory disabled. A few seconds later the
-computer shows in the **Agents** list of the page, and in **Assets > Computers** of GLPI.
+computer shows on the **Agents** page, and in **Assets > Computers** of GLPI.
 
 Run the same command again to change the settings of a computer, for example after a secret
 regeneration: an agent already installed is only reconfigured. The computer must reach
@@ -84,8 +84,8 @@ With **Managed in GLPI**, NethServer changes nothing. Turn the inventory on in G
 **Administration > Inventory**, and pick the **Authorization header**. For OAuth, create a client
 in **Setup > OAuth clients** with the grant **Client credentials** and the scope **inventory**.
 
-The **Agents** page still lists the agents. With basic authentication set in GLPI, its
-regeneration replaces your password with a new one. With OAuth set by hand, use your own client ID and secret in
+The **Agents** page still lists the agents. With basic authentication set in GLPI, the
+regeneration on the **Enrollment** page replaces your password with a new one. With OAuth set by hand, use your own client ID and secret in
 the commands.
 
 ### Host name and certificate
@@ -132,13 +132,13 @@ users.
 
 1. In **Settings**, set **Package deployment** to **Enabled** and save. The module installs the
    GLPI Inventory plugin shipped with it. No Internet access is needed.
-2. Enroll the computers again with the commands of the **Agents** page. With deployment on, the
+2. Enroll the computers again with the commands of the **Enrollment** page. With deployment on, the
    commands add the deploy and collect tasks to the agent, and point it at
    `https://host/plugins/glpiinventory/`. GLPI 12 gives deploy jobs only on that address.
    Computers enrolled before keep sending inventories, but get no job until they use the new
    commands.
 
-The **Tasks** column of the **Agents** list shows **Deploy** on the computers that can receive
+The **Tasks** column of the **Agents** page shows **Deploy** on the computers that can receive
 jobs.
 
 ### Create a package

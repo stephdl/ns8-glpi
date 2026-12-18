@@ -137,14 +137,14 @@
     "deploy_disabled": "Disabled",
     "deploy_unmanaged": "Managed in GLPI: NethServer does not install or change the GLPI Inventory plugin",
     "deploy_enabled_title": "Agents run commands as administrator",
-    "deploy_enabled_description": "The GLPI Inventory plugin lets GLPI install and remove software on every agent with deployment. Give the deployment rights only to trusted GLPI users. Agents get deploy jobs only from the plugin URL: agents installed before must have their server changed to the one shown on the Agents page. Disabling it later keeps the packages and tasks.",
+    "deploy_enabled_description": "The GLPI Inventory plugin lets GLPI install and remove software on every agent with deployment. Give the deployment rights only to trusted GLPI users. Agents get deploy jobs only from the plugin URL: agents installed before must have their server changed to the one shown on the Enrollment page. Disabling it later keeps the packages and tasks.",
     "deploy_requires_inventory": "Enable the inventory to use package deployment",
     "deploy_requires_authentication": "Package deployment needs agent authentication",
     "host_locked_title": "Host name locked",
     "host_locked_description": "{count} agents send their inventory to this host name. Changing it cuts them off from GLPI. Let's Encrypt can be turned on or off: the agents trust both certificates.",
     "host_unlock": "Change the host name anyway",
     "host_unlocked_title": "Every agent must be installed again",
-    "host_unlocked_description": "After the change, run the new install commands of the Agents page on every computer. Until then they send nothing to GLPI."
+    "host_unlocked_description": "After the change, run the new install commands of the Enrollment page on every computer. Until then they send nothing to GLPI."
   },
   "about": {
     "title": "About"
@@ -220,7 +220,7 @@
     "open_packages": "Open packages in GLPI",
     "search_agents": "Search agents",
     "no_agents": "No agent",
-    "no_agents_description": "Agents show here after their first inventory.",
+    "no_agents_description": "Agents show here after their first inventory. Install them with the commands of the Enrollment page.",
     "col_name": "Name",
     "col_tag": "Tag",
     "col_version": "Version",
@@ -269,6 +269,11 @@
     "update_fleet_title": "Every computer, with GLPI deploy",
     "update_fleet_description": "In GLPI, create a package with one Command action for each system, with this command line and the check Return code is equal to 0. Send it with a task to the computers. A computer already up to date does nothing. The update starts 30 seconds after the job, so the job ends with success, then the agent shows its new version at its next contact.",
     "update_fleet_needs_deploy_title": "Package deployment is off",
-    "update_fleet_needs_deploy_description": "Turn package deployment on in Settings to update every computer from GLPI. Until then, run the command on each computer."
+    "update_fleet_needs_deploy_description": "Turn package deployment on in Settings to update every computer from GLPI. Until then, run the command on each computer.",
+    "go_to_enrollment": "Go to enrollment",
+    "search_keys": "Search enrollment keys"
+  },
+  "enrollment": {
+    "title": "Enrollment"
   }
 }
