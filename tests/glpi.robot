@@ -160,7 +160,8 @@ Set the inventory by hand in GLPI
     Skip If    '${SCENARIO}' != 'update'    only an instance installed before these settings can have them
     GLPI php    Config::setConfigurationValues("inventory", ["enabled_inventory" => 1, "auth_required" => "basic_auth", "basic_auth_login" => "ci-manual", "basic_auth_password" => (new GLPIKey())->encrypt("Ci-Manual-1"), "import_volume" => 0]);
     ${settings} =    Inventory settings in GLPI
-    Set Suite Variable    ${hand_inventory}    ${settings}
+    # Robot variable names ignore case: a name apart from ${HAND_INVENTORY}
+    Set Suite Variable    ${inventory_before}    ${settings}
 
 Update glpi to the image under test
     Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
@@ -189,7 +190,7 @@ Check the inventory set by hand survives the update
     Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
     # An updated instance is unmanaged: the module must not touch what the admin set in GLPI
     ${settings} =    Inventory settings in GLPI
-    Should Be Equal    ${settings}    ${hand_inventory}
+    Should Be Equal    ${settings}    ${inventory_before}
     Should Be Equal    ${settings['auth_required']}    basic_auth
     Should Be Equal    ${settings['basic_auth_login']}    ci-manual
 
