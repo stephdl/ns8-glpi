@@ -348,7 +348,7 @@
               v-if="error.deploy"
               kind="error"
               :title="$t('settings.deploy')"
-              :description="$t(error.deploy)"
+              :description="error.deploy"
               :showCloseButton="false"
               class="maxwidth"
             />

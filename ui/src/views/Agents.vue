@@ -10,6 +10,16 @@
       </cv-column>
     </cv-row>
     <AgentEnrollmentModal ref="enrollment" />
+    <cv-row v-if="error.removeKey">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('action.remove-enrollment-key')"
+          :description="error.removeKey"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
     <cv-row v-if="error.getEnrollment">
       <cv-column>
         <NsInlineNotification
@@ -369,6 +379,7 @@ export default {
         getEnrollment: "",
         listAgents: "",
         addKey: "",
+        removeKey: "",
         name: "",
       },
     };
@@ -528,8 +539,9 @@ export default {
     },
     removeKey() {
       this.loading.removeKey = true;
+      this.error.removeKey = "";
       const fail = (message) => {
-        this.error.getEnrollment = message;
+        this.error.removeKey = message;
         this.loading.removeKey = false;
         this.keyToRemove = null;
       };
