@@ -143,18 +143,35 @@ jobs.
 
 ### Create a package
 
-In GLPI, open **Administration > GLPI Inventory**, then **Deploy > Package management**, and add a
-package, for example `Firefox`. A package has three parts, each in its own tab:
+The example installs `htop` on Debian, Ubuntu and Rocky Linux. The screenshots come from a real
+run of it on a test instance.
 
-- **Checks** run first and can skip the package, for example **File exists**,
-  **Registry key exists** or **Registry value equals to**. Use them to do nothing when the
-  software is already there.
-- **Files** are sent to the computer before the actions. Upload an MSI or an EXE here, or select a
-  file already in the GLPI server folder. Small installers only: every agent downloads it from
-  GLPI.
-- **Actions** run in order. A **Command** action runs a command line, with a return code check
-  such as **Return code is equal to** `0`. The other actions copy, move, delete or create files and
-  folders.
+1. In GLPI, open **Administration > GLPI Inventory**, then **Deploy > Package management**.
+
+   ![Deploy menu of GLPI Inventory](images/deploy/01-deploy-menu.png)
+
+2. Click **Add**, give the package a name, then **Add**.
+
+   ![New package](images/deploy/02-new-package.png)
+
+3. Open the **Package actions** tab. It has four parts, each with a **+** to add an item:
+   - **Audits** run first and can skip the package, for example **File exists**,
+     **Registry key exists** or **Registry value equals to**. Use them to do nothing when the
+     software is already there.
+   - **Files** are sent to the computer before the actions. Upload an MSI or an EXE here, or
+     select a file already in the GLPI server folder. Small installers only: every agent
+     downloads them from GLPI.
+   - **Actions** run in order. A **Command** action runs a command line. The other actions copy,
+     move, delete or create files and folders.
+   - **User interactions** show a message to the person in front of the computer, on Windows.
+
+4. Click the **+** of **Actions**, pick the type **Command**, fill **Action label** and **exec**.
+   Click the **+** of **Execution checks**, and pick **Return code is equal to** `0`, so a failed
+   command shows as an error. Then **Add**.
+
+   ![Command action](images/deploy/03-command-action.png)
+
+   ![Package ready](images/deploy/04-package-ready.png)
 
 Examples of commands:
 
@@ -165,27 +182,43 @@ Examples of commands:
 | Debian, Ubuntu | `DEBIAN_FRONTEND=noninteractive apt-get -y install htop` | `DEBIAN_FRONTEND=noninteractive apt-get -y remove htop` |
 | Rocky, RHEL | `dnf -y install htop` | `dnf -y remove htop` |
 
-To remove a software, create a second package with the remove command. One command can cover
-Debian and Rocky:
+One command can cover Debian and Rocky, as in the screenshots:
 
 ```sh
 if command -v dnf >/dev/null; then dnf -y install htop; else DEBIAN_FRONTEND=noninteractive apt-get -y install htop; fi
 ```
 
+To remove a software, create a second package with the remove command.
+
 ### Send it to the computers
 
-1. Open **Administration > GLPI Inventory**, then **Tasks > Task management**, and add a task, for
-   example `Install Firefox`. Check **Active**.
-2. In the task, click **Add a job**. Set **Module method** to **Package deploy**.
-3. In **Targets**, add the package.
-4. In **Actors**, add the computers, or a group. A **Static group** is a fixed list. A
-   **Dynamic group** is a GLPI search, for example all the computers with the tag `acme`, or all
-   the computers without Firefox in their software.
-5. Save. GLPI prepares the job within a minute. Each agent picks it up at its next contact, or
-   right away with `glpi-agent --force` on the computer.
+1. Open **Administration > GLPI Inventory**, then **Tasks > Task management**, and click **Add**.
+   Name the task, **Add**, then check **Active** and **Save**. A task that is not active never
+   runs.
 
-The **Job executions** tab of the task shows the state of each computer and the output of the
-commands. A failed command shows its return code and its last lines.
+   ![Task](images/deploy/05-task.png)
+
+2. Open the **Job configuration** tab. Name the job, set **Module method** to
+   **Package deploy**, then **Add**.
+3. Click **Targets**, pick the type **Package** and the package, then **Add Target Item**.
+
+   ![Job target](images/deploy/06-job-target.png)
+
+4. Click **Actors**, pick **Computers** and a computer, then **Add Actor Item**. Repeat for each
+   computer, or pick a group instead. A **Static group** is a fixed list. A **Dynamic group** is a
+   GLPI search, for example all the computers with the tag `acme`, or all the computers without
+   Firefox in their software. Click **Update**.
+
+   ![Job target and actor](images/deploy/07-job-actor.png)
+
+5. GLPI prepares the job within a minute. Each agent picks it up at its next contact, or right away
+   with `glpi-agent --force` on the computer.
+
+The **Job executions** tab of the task shows how many computers are prepared, running, successful
+or in error. Click a state to see the computers and the output of the commands: a failed command
+shows its return code and its last lines.
+
+![Job executions](images/deploy/08-job-executions.png)
 
 ### Let users install software themselves
 
