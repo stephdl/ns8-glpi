@@ -279,6 +279,10 @@
     "silent": "Silent"
   },
   "enrollment": {
-    "title": "Enrollment"
+    "title": "Enrollment",
+    "description": "Install GLPI Agent on computers so they send their inventory to GLPI",
+    "keys_title": "Enrollment keys",
+    "commands_title": "Install commands",
+    "show_commands": "Show install commands"
   }
 }
