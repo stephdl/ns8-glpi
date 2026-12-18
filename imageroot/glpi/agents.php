@@ -266,6 +266,7 @@ $result = null;
         'remove-key'     => cmd_remove_key($args),
         'list-agents'    => cmd_list_agents(),
         'health'         => cmd_health(),
+        'count-agents'   => ['count' => countElementsInTable(Agent::getTable())],
         default          => fail('unknown command ' . getenv('NS8_COMMAND')),
     };
 });
