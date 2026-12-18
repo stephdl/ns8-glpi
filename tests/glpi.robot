@@ -246,6 +246,25 @@ Check a removed key is refused
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
     Should Be Empty    ${enrollment['keys']}
 
+Check get-enrollment gives no secret
+    # The reader role may run get-* actions: secrets come only from reveal-agent-credentials
+    ${key} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci-reader"}
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    ${output} =    Evaluate    json.dumps($enrollment)    modules=json
+    Should Not Contain    ${output}    ${key['client_secret']}
+    ${secret} =    Run task    module/${module_id}/reveal-agent-credentials    {"id":${key['id']}}
+    Should Be Equal    ${secret['client_secret']}    ${key['client_secret']}
+    Run task    module/${module_id}/remove-enrollment-key    {"id":${key['id']}}
+
+Check the generated basic authentication lets an agent in
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"basic_auth"}
+    ${secret} =    Run task    module/${module_id}/reveal-agent-credentials    {}
+    ${output} =    Agent contact    -u '${secret['basic_auth_login']}:${secret['basic_auth_password']}'
+    Should End With    ${output}    200
+    ${output} =    Agent contact    -u '${secret['basic_auth_login']}:wrong-password'
+    Should End With    ${output}    401
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory_auth":"client_credentials"}
+
 Check deploy needs authentication
     ${output} =    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"none","deploy":"enabled"}
     ...    decode_json=${FALSE}    rc_expected=2
