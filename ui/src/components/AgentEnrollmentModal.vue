@@ -80,7 +80,7 @@
         <dl class="enrollment-facts">
           <dt>{{ $t("agents.server_url") }}</dt>
           <dd>
-            <code>{{ enrollment.server_url }}</code>
+            <code>{{ agentServerUrl }}</code>
           </dd>
           <template v-if="credentials.clientId">
             <dt>{{ $t("agents.client_id") }}</dt>
@@ -170,9 +170,15 @@ export default {
     withDeploy() {
       return this.enrollment.deploy_plugin.active;
     },
+    // Deploy jobs come from the plugin URL only, and the plugin passes inventories on to GLPI
+    agentServerUrl() {
+      return this.withDeploy
+        ? this.enrollment.server_url + "plugins/glpiinventory/"
+        : this.enrollment.server_url;
+    },
     // Agent settings shared by the three systems, in the agent.cfg syntax
     settings() {
-      const settings = [["server", this.enrollment.server_url]];
+      const settings = [["server", this.agentServerUrl]];
       if (this.tag) {
         settings.push(["tag", this.tag]);
       }
