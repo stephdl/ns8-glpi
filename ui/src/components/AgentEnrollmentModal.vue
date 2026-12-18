@@ -136,9 +136,14 @@ import { GLPI_AGENT_VERSION } from "@/agentVersion";
 const RELEASES_URL =
   "https://github.com/glpi-project/glpi-agent/releases/download";
 
-// PowerShell single quotes keep the value literal, a quote inside is doubled
-function psQuote(value) {
-  return "'" + String(value).replace(/'/g, "''") + "'";
+// One msiexec property in the single-quoted PowerShell format string of the command.
+// msiexec doubles a quote inside a quoted value, PowerShell doubles a single quote, -f doubles braces
+function msiProperty(name, value) {
+  const quoted = '"' + String(value).replace(/"/g, '""') + '"';
+  return `${name}=${quoted}`
+    .replace(/'/g, "''")
+    .replace(/{/g, "{{")
+    .replace(/}/g, "}}");
 }
 
 export default {
@@ -291,17 +296,19 @@ export default {
         "ssl-fingerprint": "SSL_FINGERPRINT",
         "httpd-trust": "HTTPD_TRUST",
       };
-      const args = ["'/i'", "$msi", "'/quiet'", "'RUNNOW=1'"];
+      // Start-Process joins an argument array without quotes: a path or a tag with a space would split.
+      // One string with every value quoted keeps them whole
+      const args = ['/i "{0}"', "/quiet", "RUNNOW=1"];
       for (const [name, value] of this.settings) {
-        args.push(psQuote(`${msiProperties[name]}=${value}`));
+        args.push(msiProperty(msiProperties[name], value));
       }
       if (this.withDeploy) {
-        args.push("'ADDLOCAL=feat_DEPLOY,feat_COLLECT'");
+        args.push("ADDLOCAL=feat_DEPLOY,feat_COLLECT");
       }
       return [
         `$msi = "$env:TEMP\\${msi}"`,
         `Invoke-WebRequest -UseBasicParsing -Uri '${RELEASES_URL}/${this.agentVersion}/${msi}' -OutFile $msi`,
-        `Start-Process msiexec.exe -Wait -ArgumentList ${args.join(", ")}`,
+        `Start-Process msiexec.exe -Wait -ArgumentList ('${args.join(" ")}' -f $msi)`,
       ].join("\n");
     },
     // The installer has no OAuth option: the settings go to a conf.d file, read after agent.cfg
@@ -317,10 +324,11 @@ export default {
         "command -v perl >/dev/null || dnf -y install perl || apt-get -y install perl",
         `curl -fsSLO ${RELEASES_URL}/${this.agentVersion}/${installer}`,
         `perl ${installer} ${options.join(" ")}`,
+        // Created private before the secret goes in
+        "install -m 600 /dev/null /etc/glpi-agent/conf.d/ns8.cfg",
         "cat > /etc/glpi-agent/conf.d/ns8.cfg <<'EOF'",
         this.configFile,
         "EOF",
-        "chmod 600 /etc/glpi-agent/conf.d/ns8.cfg",
         "systemctl restart glpi-agent",
         "glpi-agent --force",
       ].join("\n");
@@ -330,10 +338,10 @@ export default {
       return [
         `curl -fsSLO ${RELEASES_URL}/${this.agentVersion}/${pkg}`,
         `sudo installer -pkg ${pkg} -target /`,
+        "sudo install -m 600 /dev/null /Applications/GLPI-Agent/etc/conf.d/ns8.cfg",
         "sudo tee /Applications/GLPI-Agent/etc/conf.d/ns8.cfg >/dev/null <<'EOF'",
         this.configFile,
         "EOF",
-        "sudo chmod 600 /Applications/GLPI-Agent/etc/conf.d/ns8.cfg",
         "sudo launchctl kickstart -k system/com.teclib.glpi-agent",
       ].join("\n");
     },
