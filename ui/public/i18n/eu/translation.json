@@ -34,7 +34,6 @@
     "search_volumes": "Bilatu bolumenak",
     "glpi_health": "GLPIren egoera",
     "agents": "Agenteak",
-    "agents_description": "Agenteak: {active_1d} gaur ikusiak, {silent_7d} 7 egunez isilik",
     "go_to_agents": "Joan agenteetara",
     "inventory": "Agenteen autentifikazioa",
     "inventory_off": "Inbentarioa desgaituta",
@@ -42,14 +41,10 @@
     "inventory_auth_basic_auth": "Saio-hasiera partekatua",
     "inventory_auth_none": "Autentifikaziorik ez",
     "inventory_auth_unset": "Autentifikazioa ezarri gabe",
-    "inventory_managed_in_glpi": "Inbentarioa GLPIn kudeatua",
     "deploy_active": "Hedapena GLPI Inventory {version} bidez",
     "notifications": "Posta elektronikoko jakinarazpenak",
-    "emails_queued": "Ez dago mezurik zain | Mezu 1 zain | {count} mezu zain",
-    "emails_failing": "Ez dago bidalketa-hutsegiterik | Mezu 1 ezin izan da bidali | {count} mezu ezin izan dira bidali",
     "cron_description": "GLPIren ekintza automatikoak",
     "cron_never": "Inoiz ez exekutatuak",
-    "cron_last_run": "Duela minutu bat baino gutxiago exekutatuak | Duela minutu 1 exekutatuak | Duela {minutes} minutu exekutatuak",
     "cron_failed": "Huts eginak: {tasks}",
     "warning_no_auth_title": "Agenteak ez dira autentifikatzen",
     "warning_no_auth_description": "Ostalari-izenera iristen den edonork bidal ditzake ordenagailuak GLPIra. Aukeratu autentifikazio bat ezarpenetan.",
@@ -62,7 +57,12 @@
     "warning_cron_stopped_title": "GLPIren ekintza automatikoak ez dira exekutatzen",
     "warning_cron_stopped_description": "Mezuak, hedapen-lanak eta garbiketak zain daude berriro exekutatu arte. Berrabiarazi aplikazioa.",
     "warning_outdated_agents_title": "Agente zaharkituak",
-    "warning_outdated_agents_description": "{outdated} agentek instalazio-komandoek ematen dutena baino GLPI Agent zaharragoa dute. Agenteak orriak eguneratze-komandoak ematen ditu."
+    "warning_outdated_agents_description": "{outdated} agentek instalazio-komandoek ematen dutena baino GLPI Agent zaharragoa dute. Agenteak orriak eguneratze-komandoak ematen ditu.",
+    "emails_waiting": "Bidaltzeko zain dauden mezuak",
+    "emails_waiting_failing": "Mezuak zain. 1 ezin izan da bidali | Mezuak zain. {count} ezin izan dira bidali",
+    "inventory_auth_managed_in_glpi": "Agenteen autentifikazioa, GLPIn kudeatua",
+    "cron_ago": "Duela minutu 1 baino gutxiago | Duela minutu 1 | Duela {minutes} min",
+    "agents_seen": "Agenteak: {active_1d} gaur ikusiak, {silent_7d} isilik"
   },
   "settings": {
     "title": "Ezarpenak",
@@ -274,9 +274,15 @@
     "update_fleet_needs_deploy_title": "Paketeen hedapena desgaituta dago",
     "update_fleet_needs_deploy_description": "Gaitu paketeen hedapena ezarpenetan ordenagailu guztiak GLPItik eguneratzeko. Bitartean, exekutatu komandoa ordenagailu bakoitzean.",
     "go_to_enrollment": "Joan erregistrora",
-    "search_keys": "Bilatu erregistro-gakoak"
+    "search_keys": "Bilatu erregistro-gakoak",
+    "description": "GLPIra inbentario bat bidali duten ordenagailuak",
+    "silent": "Isilik"
   },
   "enrollment": {
-    "title": "Erregistroa"
+    "title": "Erregistroa",
+    "description": "Instalatu GLPI Agent ordenagailuetan, beren inbentarioa GLPIra bidal dezaten",
+    "keys_title": "Erregistro-gakoak",
+    "commands_title": "Instalazio-komandoak",
+    "show_commands": "Erakutsi instalazio-komandoak"
   }
 }
