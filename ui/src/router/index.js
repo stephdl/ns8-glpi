@@ -22,6 +22,18 @@ const routes = [
     component: Settings,
   },
   {
+    path: "/agents",
+    name: "Agents",
+    component: () =>
+      import(/* webpackChunkName: "agents" */ "../views/Agents.vue"),
+  },
+  {
+    path: "/enrollment",
+    name: "Enrollment",
+    component: () =>
+      import(/* webpackChunkName: "enrollment" */ "../views/Enrollment.vue"),
+  },
+  {
     path: "/about",
     name: "About",
     // route level code-splitting

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import ssl
+import re
+import socket
+import hashlib
+import agent
+import glpi_agents
+
+
+def server_address():
+    """Address the node uses to reach the network, the one agents see when GLPI contacts them."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            # UDP connect sends no packet, it only picks the outgoing interface
+            sock.connect(("192.0.2.1", 9))
+            return sock.getsockname()[0]
+        except OSError:
+            return ""
+
+
+def certificate_fingerprint(host):
+    """SHA-256 of the certificate Traefik serves for the host, in the agent ssl-fingerprint format."""
+    # A clone has no host until it gets a new one, and TLS refuses an empty server name
+    if not host:
+        return ""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=host) as tls:
+                return "sha256$" + hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest()
+    except (OSError, ValueError) as ex:
+        print(agent.SD_WARNING + f"Cannot read the certificate of {host}: {ex}", file=sys.stderr)
+        return ""
+
+
+def pinned_fingerprints(host, lets_encrypt):
+    """Fingerprints the agents trust besides the normal certificate check."""
+    # Traefik serves its self-signed node certificate for a name it does not know. It lives in
+    # its state for 10 years: pinned, the agents keep working when Let's Encrypt is turned off
+    fingerprints = [certificate_fingerprint("ns8-glpi-default.invalid")]
+    # Without Let's Encrypt the host may have a certificate of its own, uploaded in NS8
+    if not lets_encrypt:
+        fingerprints.append(certificate_fingerprint(host))
+    return ",".join(dict.fromkeys(fp for fp in fingerprints if fp))
+
+
+def build_info(name, pattern, default):
+    """A value the image build wrote next to the Python package, checked before it goes in a URL."""
+    try:
+        with open(os.path.join(os.environ["AGENT_INSTALL_DIR"], "pypkg", name)) as fp:
+            value = fp.read().strip()
+    except OSError:
+        value = ""
+    # A detached checkout gives HEAD, which is no ref on GitHub
+    return value if re.fullmatch(pattern, value) and value != "HEAD" else default
+
+
+def scripts_url():
+    """Enrollment scripts of the repository and the tag or commit this image was built from."""
+    repo = build_info("git-repo", r"[0-9A-Za-z._-]+/[0-9A-Za-z._-]+", "stephdl/ns8-glpi")
+    ref = build_info("git-ref", r"[0-9A-Za-z._/-]+", "main")
+    return f"https://raw.githubusercontent.com/{repo}/{ref}/scripts"
+
+route = agent.get_route(os.environ["MODULE_ID"])
+result = glpi_agents.run("get-enrollment")
+result.update({
+    "server_url": "https://" + os.environ.get("TRAEFIK_HOST", "") + "/",
+    "lets_encrypt": route.get("lets_encrypt", False),
+    "inventory": glpi_agents.agent_settings()["inventory"],
+    "deploy": glpi_agents.agent_settings()["deploy"],
+    "server_address": server_address(),
+    "ssl_fingerprint": pinned_fingerprints(os.environ.get("TRAEFIK_HOST", ""), route.get("lets_encrypt", False)),
+    "scripts_url": scripts_url(),
+})
+json.dump(result, fp=sys.stdout)

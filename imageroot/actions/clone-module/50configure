@@ -34,5 +34,8 @@ configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='conf
     "ldap_sync": os.environ["LDAP_SYNC"] == "True",
     "mail_from": os.environ["MAIL_FROM"],
     "language": os.environ["GLPI_LANGUAGE"],
+    "inventory": os.environ.get("INVENTORY", "unmanaged"),
+    "inventory_auth": os.environ.get("INVENTORY_AUTH", "client_credentials"),
+    "deploy": os.environ.get("DEPLOY", "unmanaged"),
 })
 agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")

@@ -1,0 +1,80 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "GLPI agents",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/list-agents",
+    "examples": [
+        {
+            "agents": [
+                {
+                    "id": 1,
+                    "name": "pc-01",
+                    "version": "1.22",
+                    "last_contact": 1797608700,
+                    "tag": "acme",
+                    "remote_addr": "192.168.1.20",
+                    "itemtype": "Computer",
+                    "items_id": 12,
+                    "deploy": true,
+                    "collect": true
+                }
+            ]
+        }
+    ],
+    "type": "object",
+    "required": [
+        "agents"
+    ],
+    "properties": {
+        "agents": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "version",
+                    "last_contact",
+                    "tag",
+                    "remote_addr",
+                    "itemtype",
+                    "items_id",
+                    "deploy",
+                    "collect"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "last_contact": {
+                        "type": "integer",
+                        "description": "Unix time, 0 when never"
+                    },
+                    "tag": {
+                        "type": "string"
+                    },
+                    "remote_addr": {
+                        "type": "string"
+                    },
+                    "itemtype": {
+                        "type": "string"
+                    },
+                    "items_id": {
+                        "type": "integer"
+                    },
+                    "deploy": {
+                        "type": "boolean"
+                    },
+                    "collect": {
+                        "type": "boolean"
+                    }
+                }
+            }
+        }
+    }
+}

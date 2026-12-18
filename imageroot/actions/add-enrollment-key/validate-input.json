@@ -1,0 +1,22 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Add an enrollment key",
+    "$id": "http://nethserver.org/json-schema/task/input/glpi/add-enrollment-key",
+    "description": "Create a GLPI OAuth client that agents use to send inventories",
+    "examples": [
+        {
+            "name": "acme"
+        }
+    ],
+    "type": "object",
+    "required": [
+        "name"
+    ],
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "Key name, for example the customer or the site",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
+        }
+    }
+}

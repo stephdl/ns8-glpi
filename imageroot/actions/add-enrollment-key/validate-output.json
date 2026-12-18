@@ -1,0 +1,40 @@
+{
+    "type": "object",
+    "required": [
+        "id",
+        "name",
+        "client_id",
+        "client_secret",
+        "date_creation"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer"
+        },
+        "name": {
+            "type": "string"
+        },
+        "client_id": {
+            "type": "string"
+        },
+        "client_secret": {
+            "type": "string"
+        },
+        "date_creation": {
+            "type": "integer",
+            "description": "Unix time"
+        }
+    },
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Enrollment key",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/add-enrollment-key",
+    "examples": [
+        {
+            "id": 3,
+            "name": "acme",
+            "client_id": "8f1c...",
+            "client_secret": "c2a9...",
+            "date_creation": 1797608400
+        }
+    ]
+}

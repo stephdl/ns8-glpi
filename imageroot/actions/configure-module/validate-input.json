@@ -12,7 +12,10 @@
             "ldap_sync": true,
             "mail_from": "glpi@domain.org",
             "language": "en_GB",
-            "admin_password": "Nethesis,1234"
+            "admin_password": "Nethesis,1234",
+            "inventory": "enabled",
+            "inventory_auth": "client_credentials",
+            "deploy": "enabled"
         },
         {
             "host": "glpi.domain.org",
@@ -89,6 +92,33 @@
             "type": "string",
             "description": "New password of the GLPI local 'glpi' Super-Admin account. Omit to keep the current one.",
             "minLength": 8
+        },
+        "inventory": {
+            "type": "string",
+            "enum": [
+                "unmanaged",
+                "enabled",
+                "disabled"
+            ],
+            "description": "GLPI native inventory. 'unmanaged' leaves the GLPI settings as they are. Omit to keep the current value."
+        },
+        "inventory_auth": {
+            "type": "string",
+            "enum": [
+                "client_credentials",
+                "basic_auth",
+                "none"
+            ],
+            "description": "How agents authenticate: OAuth enrollment keys, one shared login, or nothing. Omit to keep the current value."
+        },
+        "deploy": {
+            "type": "string",
+            "enum": [
+                "unmanaged",
+                "enabled",
+                "disabled"
+            ],
+            "description": "Package deployment with the GLPI Inventory plugin. 'disabled' deactivates the plugin but keeps its data. Omit to keep the current value."
         }
     }
 }

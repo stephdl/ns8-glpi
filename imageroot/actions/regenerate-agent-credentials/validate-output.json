@@ -1,0 +1,44 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "New agent credentials",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/regenerate-agent-credentials",
+    "description": "The enrollment key with its new secret, or the shared login with its new password",
+    "examples": [
+        {
+            "id": 3,
+            "name": "acme",
+            "client_id": "8f1c...",
+            "client_secret": "c2a9...",
+            "date_creation": 1797608400
+        },
+        {
+            "basic_auth_login": "ns8-agent",
+            "basic_auth_password": "..."
+        }
+    ],
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "integer"
+        },
+        "name": {
+            "type": "string"
+        },
+        "client_id": {
+            "type": "string"
+        },
+        "client_secret": {
+            "type": "string"
+        },
+        "date_creation": {
+            "type": "integer"
+        },
+        "basic_auth_login": {
+            "type": "string"
+        },
+        "basic_auth_password": {
+            "type": "string"
+        }
+    },
+    "additionalProperties": false
+}

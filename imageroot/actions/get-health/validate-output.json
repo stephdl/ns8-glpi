@@ -1,0 +1,138 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "GLPI health",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/get-health",
+    "description": "Counters for the Status page. Only running is set while GLPI is stopped",
+    "examples": [
+        {
+            "running": true,
+            "inventory": "enabled",
+            "agents": {
+                "total": 12,
+                "active_1d": 11,
+                "silent_7d": 1
+            },
+            "inventory_enabled": true,
+            "auth_required": "client_credentials",
+            "deploy_plugin": {
+                "installed": true,
+                "active": true,
+                "version": "1.7.0"
+            },
+            "notifications": {
+                "queued": 0,
+                "failing": 0
+            },
+            "cron": {
+                "last_run": 1797614280,
+                "failed_tasks": []
+            },
+            "agent_versions": {
+                "1.21-1": 11,
+                "1.20-1": 1
+            }
+        },
+        {
+            "running": false
+        }
+    ],
+    "type": "object",
+    "required": [
+        "running"
+    ],
+    "properties": {
+        "running": {
+            "type": "boolean"
+        },
+        "inventory": {
+            "type": "string"
+        },
+        "agents": {
+            "type": "object",
+            "required": [
+                "total",
+                "active_1d",
+                "silent_7d"
+            ],
+            "properties": {
+                "total": {
+                    "type": "integer"
+                },
+                "active_1d": {
+                    "type": "integer"
+                },
+                "silent_7d": {
+                    "type": "integer"
+                }
+            },
+            "description": "Agents known to GLPI, those seen in the last day, and those silent for 7 days or more"
+        },
+        "inventory_enabled": {
+            "type": "boolean"
+        },
+        "auth_required": {
+            "type": "string"
+        },
+        "deploy_plugin": {
+            "type": "object",
+            "required": [
+                "installed",
+                "active",
+                "version"
+            ],
+            "properties": {
+                "installed": {
+                    "type": "boolean"
+                },
+                "active": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "notifications": {
+            "type": "object",
+            "required": [
+                "queued",
+                "failing"
+            ],
+            "properties": {
+                "queued": {
+                    "type": "integer"
+                },
+                "failing": {
+                    "type": "integer"
+                }
+            },
+            "description": "Emails waiting in the GLPI queue, and those that failed at least once"
+        },
+        "cron": {
+            "type": "object",
+            "required": [
+                "last_run",
+                "failed_tasks"
+            ],
+            "properties": {
+                "last_run": {
+                    "type": "integer",
+                    "description": "Unix time of the last external automatic action, 0 when never"
+                },
+                "failed_tasks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "agent_versions": {
+            "type": "object",
+            "description": "Number of agents for each reported version, such as 1.21-1",
+            "additionalProperties": {
+                "type": "integer"
+            }
+        }
+    }
+}

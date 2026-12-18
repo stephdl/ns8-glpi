@@ -1,0 +1,19 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Regenerate agent credentials",
+    "$id": "http://nethserver.org/json-schema/task/input/glpi/regenerate-agent-credentials",
+    "description": "Give a new secret to an enrollment key, or a new password to the shared basic authentication login when id is omitted. Agents with the old one stop working",
+    "examples": [
+        {
+            "id": 3
+        },
+        {}
+    ],
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1
+        }
+    }
+}

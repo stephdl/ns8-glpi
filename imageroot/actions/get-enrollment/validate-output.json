@@ -1,0 +1,124 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Agent enrollment data",
+    "$id": "http://nethserver.org/json-schema/task/output/glpi/get-enrollment",
+    "examples": [
+        {
+            "server_url": "https://glpi.domain.org/",
+            "lets_encrypt": true,
+            "inventory": "enabled",
+            "deploy": "disabled",
+            "server_address": "192.168.1.10",
+            "inventory_enabled": true,
+            "auth_required": "client_credentials",
+            "keys": [
+                {
+                    "id": 3,
+                    "name": "acme",
+                    "client_id": "8f1c...",
+                    "date_creation": 1797608400
+                }
+            ],
+            "deploy_plugin": {
+                "installed": false,
+                "active": false,
+                "version": ""
+            },
+            "ssl_fingerprint": "sha256$ff0798f9700169073368c7f39406ed3dc970943a798c4964c00fe50c35a1ba1e",
+            "scripts_url": "https://raw.githubusercontent.com/stephdl/ns8-glpi/1.1.0/scripts"
+        }
+    ],
+    "type": "object",
+    "required": [
+        "server_url",
+        "lets_encrypt",
+        "inventory",
+        "deploy",
+        "server_address",
+        "inventory_enabled",
+        "auth_required",
+        "keys",
+        "deploy_plugin",
+        "ssl_fingerprint",
+        "scripts_url"
+    ],
+    "properties": {
+        "server_url": {
+            "type": "string"
+        },
+        "lets_encrypt": {
+            "type": "boolean"
+        },
+        "inventory": {
+            "type": "string"
+        },
+        "deploy": {
+            "type": "string"
+        },
+        "server_address": {
+            "type": "string"
+        },
+        "inventory_enabled": {
+            "type": "boolean",
+            "description": "Inventory state read from GLPI, also when NS8 does not manage it"
+        },
+        "auth_required": {
+            "type": "string",
+            "description": "GLPI agent authentication: client_credentials, basic_auth, none, or empty when not set"
+        },
+        "keys": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "client_id",
+                    "date_creation"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "date_creation": {
+                        "type": "integer",
+                        "description": "Unix time"
+                    }
+                }
+            }
+        },
+        "deploy_plugin": {
+            "type": "object",
+            "required": [
+                "installed",
+                "active",
+                "version"
+            ],
+            "properties": {
+                "installed": {
+                    "type": "boolean"
+                },
+                "active": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "ssl_fingerprint": {
+            "type": "string",
+            "description": "Comma separated SHA-256 fingerprints the agents trust besides the normal check: the node self-signed certificate, and the host one without Let's Encrypt"
+        },
+        "scripts_url": {
+            "type": "string",
+            "description": "Where the computers download the enrollment scripts of this module version"
+        }
+    }
+}

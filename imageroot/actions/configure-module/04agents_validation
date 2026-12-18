@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import agent
+import glpi_agents
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+data = json.load(sys.stdin)
+
+# A missing field keeps the current value: compare with what will be applied
+current = glpi_agents.agent_settings()
+inventory = data.get("inventory", current["inventory"])
+inventory_auth = data.get("inventory_auth", current["inventory_auth"])
+deploy = data.get("deploy", current["deploy"])
+
+if deploy != "enabled":
+    sys.exit(0)
+
+
+def refuse(error):
+    agent.set_status('validation-failed')
+    json.dump([{'field': 'deploy', 'parameter': 'deploy', 'value': deploy, 'error': error}], fp=sys.stdout)
+    sys.exit(2)
+
+
+if inventory == "unmanaged":
+    # The admin set the inventory in GLPI: check what GLPI really does
+    if not glpi_agents.is_running():
+        sys.exit(0)
+    state = glpi_agents.run("get-enrollment")
+    inventory_on = state["inventory_enabled"]
+    authenticated = state["auth_required"] in ("client_credentials", "basic_auth")
+else:
+    inventory_on = inventory == "enabled"
+    authenticated = inventory_auth != "none"
+
+# Agents get their deploy jobs through the inventory endpoint
+if not inventory_on:
+    refuse('deploy_requires_inventory')
+
+# Deploy runs commands as root on every agent: never without authentication
+if not authenticated:
+    refuse('deploy_requires_authentication')

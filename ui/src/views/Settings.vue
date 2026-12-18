@@ -35,13 +35,41 @@
           <cv-form @submit.prevent="configureModule">
             <!-- web access -->
             <h4 class="mg-bottom-md">{{ $t("settings.web_access") }}</h4>
+            <template v-if="agentsCount">
+              <NsInlineNotification
+                kind="info"
+                :title="$t('settings.host_locked_title')"
+                :description="
+                  $t('settings.host_locked_description', {
+                    count: agentsCount,
+                  })
+                "
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsCheckbox
+                :label="$t('settings.host_unlock')"
+                v-model="isHostUnlocked"
+                value="hostUnlock"
+                :disabled="stillLoading"
+                class="mg-bottom"
+              />
+              <NsInlineNotification
+                v-if="isHostUnlocked"
+                kind="warning"
+                :title="$t('settings.host_unlocked_title')"
+                :description="$t('settings.host_unlocked_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </template>
             <NsTextInput
               :label="$t('settings.glpi_fqdn')"
               placeholder="glpi.example.org"
               v-model.trim="host"
               class="mg-bottom"
               :invalid-message="$t(error.host)"
-              :disabled="stillLoading"
+              :disabled="stillLoading || isHostLocked"
               ref="host"
             />
             <NsToggle
@@ -285,6 +313,82 @@
               ref="mail_from"
             />
 
+            <!-- agents -->
+            <h4 class="mg-bottom-md mg-top">
+              {{ $t("settings.agents") }}
+            </h4>
+            <div class="bx--label">{{ $t("settings.inventory") }}</div>
+            <cv-radio-group
+              vertical
+              class="mg-bottom"
+            >
+              <cv-radio-button
+                v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                :key="'inventory-' + state"
+                name="inventory"
+                :label="$t('settings.inventory_' + state)"
+                :value="state"
+                v-model="inventory"
+                :disabled="stillLoading"
+              />
+            </cv-radio-group>
+            <template v-if="inventory === 'enabled'">
+              <div class="bx--label">{{ $t("settings.inventory_auth") }}</div>
+              <cv-radio-group
+                vertical
+                class="mg-bottom"
+              >
+                <cv-radio-button
+                  v-for="auth in ['client_credentials', 'basic_auth', 'none']"
+                  :key="'auth-' + auth"
+                  name="inventory_auth"
+                  :label="$t('settings.inventory_auth_' + auth)"
+                  :value="auth"
+                  v-model="inventoryAuth"
+                  :disabled="stillLoading"
+                />
+              </cv-radio-group>
+              <NsInlineNotification
+                v-if="inventoryAuth === 'none'"
+                kind="warning"
+                :title="$t('settings.inventory_auth_none_title')"
+                :description="$t('settings.inventory_auth_none_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </template>
+            <div class="bx--label">{{ $t("settings.deploy") }}</div>
+            <cv-radio-group
+              vertical
+              class="mg-bottom"
+            >
+              <cv-radio-button
+                v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                :key="'deploy-' + state"
+                name="deploy"
+                :label="$t('settings.deploy_' + state)"
+                :value="state"
+                v-model="deploy"
+                :disabled="stillLoading"
+              />
+            </cv-radio-group>
+            <NsInlineNotification
+              v-if="error.deploy"
+              kind="error"
+              :title="$t('settings.deploy')"
+              :description="error.deploy"
+              :showCloseButton="false"
+              class="maxwidth"
+            />
+            <NsInlineNotification
+              v-if="deploy === 'enabled'"
+              kind="info"
+              :title="$t('settings.deploy_enabled_title')"
+              :description="$t('settings.deploy_enabled_description')"
+              :showCloseButton="false"
+              class="maxwidth"
+            />
+
             <NsInlineNotification
               v-if="error.configureModule"
               kind="error"
@@ -394,6 +498,11 @@ export default {
       isLdapSyncEnabled: true,
       smarthost: { enabled: false, host: "" },
       mailFrom: "",
+      inventory: "unmanaged",
+      agentsCount: 0,
+      isHostUnlocked: false,
+      inventoryAuth: "client_credentials",
+      deploy: "unmanaged",
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -414,11 +523,16 @@ export default {
         admin_group: "",
         ldap_sync: "",
         mail_from: "",
+        deploy: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    // Agents keep the host name: changing it cuts them all off. The certificate may change, see the enrollment scripts
+    isHostLocked() {
+      return this.agentsCount > 0 && !this.isHostUnlocked;
+    },
     stillLoading() {
       return (
         this.loading.getConfiguration ||
@@ -613,6 +727,11 @@ export default {
       this.isLdapSyncEnabled = hasDomain ? config.ldap_sync : true;
       this.smarthost = config.smarthost;
       this.mailFrom = config.mail_from;
+      this.inventory = config.inventory;
+      this.agentsCount = config.agents_count;
+      this.isHostUnlocked = false;
+      this.inventoryAuth = config.inventory_auth;
+      this.deploy = config.deploy;
       this.isChangePassword = false;
       this.adminPassword = "";
 
@@ -729,7 +848,8 @@ export default {
           if (!focusAlreadySet) {
             if (param === "admin_password") {
               this.focusPasswordField = { element: "newPassword" };
-            } else {
+            } else if (this.$refs[param]) {
+              // A radio group such as deploy has no field to focus
               this.focusElement(param);
             }
             focusAlreadySet = true;
@@ -767,6 +887,9 @@ export default {
         admin_group: ldap ? this.adminGroup || "" : "",
         ldap_sync: ldap && this.isLdapSyncEnabled,
         mail_from: this.mailFrom,
+        inventory: this.inventory,
+        inventory_auth: this.inventoryAuth,
+        deploy: this.deploy,
       };
       if (this.isPasswordActive) {
         data.admin_password = this.adminPassword;

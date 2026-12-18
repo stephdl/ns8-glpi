@@ -174,6 +174,114 @@
         </div>
       </cv-column>
     </cv-row>
+    <!-- GLPI health -->
+    <cv-row>
+      <cv-column class="page-subtitle">
+        <h4>{{ $t("status.glpi_health") }}</h4>
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="error.getHealth">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('action.get-health')"
+          :description="error.getHealth"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="healthWarnings.length">
+      <cv-column>
+        <NsInlineNotification
+          v-for="warning in healthWarnings"
+          :key="warning"
+          kind="warning"
+          :title="$t('status.' + warning + '_title')"
+          :description="$t('status.' + warning + '_description', healthParams)"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <div
+          class="card-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4"
+        >
+          <!-- agents -->
+          <NsInfoCard
+            light
+            :title="healthReady ? String(health.agents.total) : '-'"
+            :description="
+              healthReady
+                ? $t('status.agents_description', health.agents)
+                : $t('status.agents')
+            "
+            :icon="Laptop32"
+            :loading="loading.getHealth"
+            class="min-height-card"
+          >
+            <template slot="content">
+              <div class="card-rows">
+                <div class="card-row">
+                  <NsButton
+                    kind="ghost"
+                    :icon="ArrowRight20"
+                    @click="goToAppPage(instanceName, 'agents')"
+                  >
+                    {{ $t("status.go_to_agents") }}
+                  </NsButton>
+                </div>
+              </div>
+            </template>
+          </NsInfoCard>
+          <!-- inventory and deploy -->
+          <NsInfoCard
+            light
+            :title="healthReady ? inventoryTitle : '-'"
+            :description="healthReady ? inventoryDescription : $t('status.inventory')"
+            :icon="InventoryManagement32"
+            :loading="loading.getHealth"
+            class="min-height-card"
+          />
+          <!-- notifications -->
+          <NsInfoCard
+            light
+            :title="
+              healthReady
+                ? $tc('status.emails_queued', health.notifications.queued, {
+                    count: health.notifications.queued,
+                  })
+                : '-'
+            "
+            :description="
+              healthReady
+                ? $tc('status.emails_failing', health.notifications.failing, {
+                    count: health.notifications.failing,
+                  })
+                : $t('status.notifications')
+            "
+            :icon="Email32"
+            :loading="loading.getHealth"
+            class="min-height-card"
+          />
+          <!-- automatic actions -->
+          <NsInfoCard
+            light
+            :title="healthReady ? cronTitle : '-'"
+            :description="
+              healthReady && health.cron.failed_tasks.length
+                ? $t('status.cron_failed', {
+                    tasks: health.cron.failed_tasks.join(', '),
+                  })
+                : $t('status.cron_description')
+            "
+            :icon="Time32"
+            :loading="loading.getHealth"
+            class="min-height-card"
+          />
+        </div>
+      </cv-column>
+    </cv-row>
     <!-- services -->
     <cv-row>
       <cv-column class="page-subtitle">
@@ -380,7 +488,16 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
+import ModuleTask from "@/mixins/moduleTask";
+import { isOutdated } from "@/agentVersion";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
+import Laptop32 from "@carbon/icons-vue/es/laptop/32";
+import InventoryManagement32 from "@carbon/icons-vue/es/inventory-management/32";
+import Email32 from "@carbon/icons-vue/es/email/32";
+import Time32 from "@carbon/icons-vue/es/time/32";
+
+// front/cron.php runs every minute in the container: a longer silence means it stopped
+const CRON_SILENCE_SECONDS = 15 * 60;
 
 export default {
   name: "Status",
@@ -391,6 +508,7 @@ export default {
     IconService,
     UtilService,
     PageTitleService,
+    ModuleTask,
   ],
   pageTitle() {
     return this.$t("status.title") + " - " + this.appName;
@@ -413,6 +531,11 @@ export default {
       backupRepositories: [],
       backups: [],
       Restart20,
+      Laptop32,
+      InventoryManagement32,
+      Email32,
+      Time32,
+      health: null,
       isShownRestartModuleModal: false,
       imagesTablePage: [],
       imagesTableColumns: ["name", "size", "created"],
@@ -423,8 +546,10 @@ export default {
         getStatus: false,
         listBackupRepositories: false,
         listBackups: false,
+        getHealth: false,
       },
       error: {
+        getHealth: "",
         getConfiguration: "",
         getStatus: "",
         listBackupRepositories: "",
@@ -458,6 +583,90 @@ export default {
     i18nVolumesTableColumns() {
       return this.i18nColumns(this.volumesTableColumns);
     },
+    // A stopped GLPI shows in the failed services, the health cards stay empty
+    healthReady() {
+      return !!(this.health && this.health.running);
+    },
+    inventoryTitle() {
+      const h = this.health;
+      if (!h.inventory_enabled) {
+        return this.$t("status.inventory_off");
+      }
+      const auth = ["client_credentials", "basic_auth", "none"].includes(
+        h.auth_required
+      )
+        ? h.auth_required
+        : "unset";
+      return this.$t("status.inventory_auth_" + auth);
+    },
+    inventoryDescription() {
+      const h = this.health;
+      const managed =
+        h.inventory === "unmanaged"
+          ? this.$t("status.inventory_managed_in_glpi")
+          : this.$t("status.inventory");
+      if (h.deploy_plugin.active) {
+        return (
+          managed +
+          ". " +
+          this.$t("status.deploy_active", { version: h.deploy_plugin.version })
+        );
+      }
+      return managed;
+    },
+    cronTitle() {
+      const last = this.health.cron.last_run;
+      if (!last) {
+        return this.$t("status.cron_never");
+      }
+      const minutes = Math.max(0, Math.round((Date.now() / 1000 - last) / 60));
+      return this.$tc("status.cron_last_run", minutes, { minutes });
+    },
+    outdatedAgents() {
+      const versions = (this.health && this.health.agent_versions) || {};
+      return Object.keys(versions)
+        .filter((version) => isOutdated(version))
+        .reduce((total, version) => total + versions[version], 0);
+    },
+    healthParams() {
+      return {
+        outdated: this.outdatedAgents,
+        silent: this.health.agents.silent_7d,
+        failing: this.health.notifications.failing,
+      };
+    },
+    healthWarnings() {
+      if (!this.healthReady) {
+        return [];
+      }
+      const h = this.health;
+      const warnings = [];
+      if (h.inventory_enabled && h.auth_required === "none") {
+        warnings.push("warning_no_auth");
+      }
+      if (
+        h.inventory_enabled &&
+        !["client_credentials", "basic_auth", "none"].includes(h.auth_required)
+      ) {
+        warnings.push("warning_auth_unset");
+      }
+      if (this.outdatedAgents) {
+        warnings.push("warning_outdated_agents");
+      }
+      if (h.agents.silent_7d) {
+        warnings.push("warning_silent_agents");
+      }
+      if (h.notifications.failing) {
+        warnings.push("warning_failing_emails");
+      }
+      if (
+        !h.cron.last_run ||
+        Date.now() / 1000 - h.cron.last_run > CRON_SILENCE_SECONDS
+      ) {
+        warnings.push("warning_cron_stopped");
+      }
+      return warnings;
+    },
     failedServices() {
       if (!this.status || !this.status.services) {
         return [];
@@ -488,8 +697,26 @@ export default {
     this.getConfiguration();
     this.getStatus();
     this.listBackupRepositories();
+    this.getHealth();
   },
   methods: {
+    getHealth() {
+      this.loading.getHealth = true;
+      this.error.getHealth = "";
+      const fail = (message) => {
+        this.error.getHealth = message;
+        this.loading.getHealth = false;
+      };
+      this.runModuleTask({
+        action: "get-health",
+        completed: (output) => {
+          this.health = output;
+          this.loading.getHealth = false;
+        },
+        aborted: fail,
+        failed: fail,
+      });
+    },
     goToWebapp() {
       window.open(`https://${this.host}`, "_blank");
     },

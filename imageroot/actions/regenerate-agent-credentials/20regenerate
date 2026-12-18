@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Not named get-*, list-*, show-* or read-*: the NS8 reader role must not get agent secrets
+
+import sys
+import json
+import glpi_agents
+
+data = json.load(sys.stdin) or {}
+
+json.dump(glpi_agents.run("regenerate", {"id": data.get("id", 0)}), fp=sys.stdout)

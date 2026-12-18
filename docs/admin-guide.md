@@ -130,8 +130,26 @@ The host name of the pod is the GLPI host name, so the SMTP EHLO uses the FQDN.
 
 ## Inventory with GLPI Agent
 
-GLPI fills its asset list from GLPI Agent, installed on each computer. The module does not turn
-the inventory on. The steps, from GLPI to the agents, are in the [agent guide](agent-guide.md).
+GLPI fills its asset list from GLPI Agent, installed on each computer. The **Agents and
+inventory** section of the settings turns the inventory on, picks how agents authenticate, and
+turns package deployment on. **Managed in GLPI** leaves the GLPI settings untouched: instances
+installed before these settings start there. The **Enrollment** page creates the enrollment
+keys and gives the install commands. The **Agents** page lists the agents and gives the update
+commands. The details are in the
+[agent guide](agent-guide.md).
+
+Package deployment installs the GLPI Inventory plugin shipped with the module. Turning it off
+deactivates the plugin but keeps its packages and tasks. A plugin installed by hand from the
+marketplace is never replaced.
+
+## GLPI health on the Status page
+
+The **GLPI health** cards of the Status page show the agents seen today and those silent for 7
+days, the agent authentication and the deploy plugin, the emails waiting or failed, and the last
+run of the GLPI automatic actions. A warning shows when the agents do not authenticate, when the
+inventory has no authentication method, when emails fail, or when the automatic actions did not
+run for 15 minutes. The container runs them every minute: a longer silence means they stopped,
+and emails and deploy jobs wait. Restart the application then.
 
 ## Backup, restore, clone and move
 

@@ -20,6 +20,42 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "The GLPI Inventory 1.7.x branch is the one built for GLPI 12, a newer branch targets another GLPI major",
+      "matchPackageNames": [
+        "glpi-project/glpi-inventory-plugin"
+      ],
+      "allowedVersions": "/^1\\.7\\./"
+    },
+    {
+      "description": "The 1.22 RPM declares almost no Perl dependency and the agent does not start on Rocky Linux 9",
+      "matchPackageNames": [
+        "glpi-project/glpi-agent"
+      ],
+      "allowedVersions": "!/^1\\.22$/"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "GLPI Agent version used in the install commands of the Agents page",
+      "fileMatch": [
+        "^ui/src/agentVersion\\.js$"
+      ],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*export const \\w+ = \"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "GLPI Agent version used by default in the enrollment scripts",
+      "fileMatch": [
+        "^scripts/enroll\\.(sh|ps1)$"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*(?:version=|\\[string\\]\\$Version = \")(?<currentValue>[0-9][^\"\\s]*)"
+      ]
     }
   ]
 }
