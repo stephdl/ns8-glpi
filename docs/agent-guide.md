@@ -282,5 +282,7 @@ package in the simplified interface of GLPI, and install it on their own compute
 ## 6. Request an inventory from GLPI
 
 GLPI can ask an agent for an inventory now, from the **Request inventory** button of a computer.
-The install commands already allow it, for this server only. Open port 62354/tcp on the computer
-to the GLPI server address shown in the commands.
+The install commands allow it from the address set in the install window, the GLPI server name by
+default. The agent resolves a name again every minute. Behind a router or in a cloud, GLPI reaches
+the computer from its public address: give a name that resolves to it, an IP address, or a network
+such as 10.0.0.0/24. Open port 62354/tcp on the computer to that address.
