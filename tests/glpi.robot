@@ -158,6 +158,11 @@ Check the database schema matches the new release
     Should Be Equal As Integers    ${rc}  0
     Should Contain    ${output}    The database is up to date
 
+Check the automatic actions run from the container cron
+    # The container cron runs only the external tasks: none may be left internal when it allows external
+    ${output} =    GLPI php    echo json_encode([countElementsInTable("glpi_crontasks", ["mode" => CronTask::MODE_INTERNAL, "allowmode" => ["&", CronTask::MODE_EXTERNAL]]), countElementsInTable("glpi_crontasks", ["name" => "queuednotification", "mode" => CronTask::MODE_EXTERNAL])]);
+    Should Be Equal    ${output}    [0,1]
+
 Check a weak admin password is rejected
     ${output} =    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"admin_password":"abcdefgh"}
     ...    decode_json=${FALSE}    rc_expected=2

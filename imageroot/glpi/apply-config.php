@@ -328,9 +328,33 @@ function apply_local_accounts(): void
     }
 }
 
+function apply_cron_mode(): void
+{
+    global $DB;
+
+    // Once only: a task an admin puts back in internal mode afterwards stays so
+    $done = Config::getConfigurationValues('ns8', ['cron_external_mode']);
+    if (($done['cron_external_mode'] ?? '') === '1') {
+        return;
+    }
+
+    // The container cron runs external tasks only, internal ones wait for a page load
+    $DB->update(
+        'glpi_crontasks',
+        ['mode' => CronTask::MODE_EXTERNAL],
+        [
+            'mode'      => CronTask::MODE_INTERNAL,
+            'allowmode' => ['&', CronTask::MODE_EXTERNAL],
+        ]
+    );
+    logmsg('Automatic actions moved to external mode: ' . $DB->affectedRows());
+    Config::setConfigurationValues('ns8', ['cron_external_mode' => '1']);
+}
+
 \Session::callAsSystem(function () {
     apply_general_config();
     // Before LDAP: an LDAP failure must not leave glpi/glpi and the demo accounts open
     apply_local_accounts();
+    apply_cron_mode();
     apply_ldap();
 });
