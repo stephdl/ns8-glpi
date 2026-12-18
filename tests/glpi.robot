@@ -59,6 +59,18 @@ Log in to GLPI
     ...    jar=$(mktemp); curl -sk -c $jar -b $jar --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ -o /dev/null; curl -sk -L -c $jar -b $jar --resolve ${TEST_HOST}:443:127.0.0.1 --data-urlencode 'login_name=${user}' --data-urlencode 'login_password=${password}' https://${TEST_HOST}/front/login.php; rm -f $jar
     RETURN    ${page}
 
+Inventory token
+    [Arguments]    ${key}
+    ${output} =    Execute Command
+    ...    curl -sk --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/api.php/token -d grant_type=client_credentials -d scope=inventory -d client_id=${key['client_id']} -d client_secret=${key['client_secret']} -w " \%{http_code}"
+    RETURN    ${output}
+
+Agent contact
+    [Arguments]    ${headers}
+    ${output} =    Execute Command
+    ...    curl -sk --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ ${headers} -H 'Content-Type: application/json' -H 'GLPI-Agent-ID: 3a1c2f9e-0000-4000-8000-000000000001' -d '{"action":"contact","deviceid":"ci-agent-2026","name":"GLPI-Agent_v1.21","installed-tasks":["inventory"],"enabled-tasks":["inventory"]}' -w " \%{http_code}"
+    RETURN    ${output}
+
 *** Test Cases ***
 Check if glpi is installed correctly
     # The update scenario starts from the release published in the stephdl forge,
@@ -190,6 +202,65 @@ Check a reconfigure without password is accepted
     ${config} =    Run task    module/${module_id}/get-configuration    {}
     Should Be True    ${config['admin_password_set']}
 
+Check the agent settings of the scenario
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    # An updated instance keeps what the admin set in GLPI, a new one gets OAuth enrollment keys
+    IF    '${SCENARIO}' == 'update'
+        Should Be Equal    ${config['inventory']}    unmanaged
+        Should Be Equal    ${config['deploy']}    unmanaged
+        Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"client_credentials"}
+    ELSE
+        Should Be Equal    ${config['inventory']}    enabled
+        Should Be Equal    ${config['inventory_auth']}    client_credentials
+        Should Be Equal    ${config['deploy']}    disabled
+    END
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    Should Be True    ${enrollment['inventory_enabled']}
+    Should Be Equal    ${enrollment['auth_required']}    client_credentials
+    Should Be Equal    ${enrollment['server_url']}    https://${TEST_HOST}/
+
+Check an agent without key is refused
+    ${output} =    Agent contact    ${EMPTY}
+    Should End With    ${output}    401
+
+Check an enrollment key lets an agent in
+    ${key} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci"}
+    Set Suite Variable    ${key}
+    ${output} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci"}
+    ...    decode_json=${FALSE}    rc_expected=2
+    Should Contain    ${output}    key_name_exists
+    ${output} =    Inventory token    ${key}
+    Should End With    ${output}    200
+    ${token} =    Evaluate    json.loads($output.rsplit(" ", 1)[0])["access_token"]    modules=json
+    ${output} =    Agent contact    -H 'Authorization: Bearer ${token}'
+    Should End With    ${output}    200
+    Should Contain    ${output}    "status":"ok"
+    ${agents} =    Run task    module/${module_id}/list-agents    {}
+    ${names} =    Evaluate    [a["name"] for a in $agents["agents"]]
+    Should Contain    ${names}    ci-agent-2026
+
+Check a removed key is refused
+    Run task    module/${module_id}/remove-enrollment-key    {"id":${key['id']}}
+    ${output} =    Inventory token    ${key}
+    Should End With    ${output}    401
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    Should Be Empty    ${enrollment['keys']}
+
+Check deploy needs authentication
+    ${output} =    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"none","deploy":"enabled"}
+    ...    decode_json=${FALSE}    rc_expected=2
+    Should Contain    ${output}    deploy_requires_authentication
+
+Check deploy installs the GLPI Inventory plugin
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"deploy":"enabled"}
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    Should Be True    ${enrollment['deploy_plugin']['active']}
+    # Disabling keeps the plugin installed: uninstalling would drop the packages
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"deploy":"disabled"}
+    ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    Should Be True    ${enrollment['deploy_plugin']['installed']}
+    Should Not Be True    ${enrollment['deploy_plugin']['active']}
+
 Take screenshots
     [Tags]    ui
     Import Library    Browser
@@ -204,6 +275,10 @@ Take screenshots
     Wait For Elements State    iframe >>> h2 >> text="Settings"    visible    timeout=10s
     Sleep    5s
     Take Screenshot    filename=${OUTPUT DIR}/browser/screenshot/2._Settings.png
+    Go To    https://${NODE_ADDR}/cluster-admin/#/apps/${module_id}?page=agents
+    Wait For Elements State    iframe >>> h2 >> text="Agents"    visible    timeout=10s
+    Sleep    5s
+    Take Screenshot    filename=${OUTPUT DIR}/browser/screenshot/3._Agents.png
     Close Browser
 
 Check if glpi is removed correctly
