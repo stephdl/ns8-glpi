@@ -46,6 +46,16 @@
       "matchStrings": [
         "// renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*export const \\w+ = \"(?<currentValue>[^\"]+)\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "GLPI Agent version used by default in the enrollment scripts",
+      "fileMatch": [
+        "^scripts/enroll\\.(sh|ps1)$"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*(?:version=|\\[string\\]\\$Version = \")(?<currentValue>[0-9][^\"\\s]*)"
+      ]
     }
   ]
 }

@@ -24,7 +24,8 @@
                 "active": false,
                 "version": ""
             },
-            "ssl_fingerprint": "sha256$ff0798f9700169073368c7f39406ed3dc970943a798c4964c00fe50c35a1ba1e"
+            "ssl_fingerprint": "sha256$ff0798f9700169073368c7f39406ed3dc970943a798c4964c00fe50c35a1ba1e",
+            "scripts_url": "https://raw.githubusercontent.com/stephdl/ns8-glpi/1.1.0/scripts"
         }
     ],
     "type": "object",
@@ -38,7 +39,8 @@
         "auth_required",
         "keys",
         "deploy_plugin",
-        "ssl_fingerprint"
+        "ssl_fingerprint",
+        "scripts_url"
     ],
     "properties": {
         "server_url": {
@@ -112,7 +114,11 @@
         },
         "ssl_fingerprint": {
             "type": "string",
-            "description": "SHA-256 fingerprint of the certificate served for the host, empty when it cannot be read"
+            "description": "Comma separated SHA-256 fingerprints the agents trust besides the normal check: the node self-signed certificate, and the host one without Let's Encrypt"
+        },
+        "scripts_url": {
+            "type": "string",
+            "description": "Where the computers download the enrollment scripts of this module version"
         }
     }
 }

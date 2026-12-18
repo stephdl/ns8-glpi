@@ -42,18 +42,23 @@ Open the **Agents** page of the instance.
    customer or the site. The install commands open.
 2. Set the **Agent tag**. It defaults to the key name. GLPI rules can use it to put the computer
    in the right entity.
-3. If the certificate is not from Let's Encrypt, keep **Trust only the current certificate**. The
-   agent then accepts only this certificate. When the certificate changes, run the commands again
-   on the computers. **Skip the certificate check** accepts any server, use it only for a test.
-4. Copy the command of the operating system and run it on the computer:
+3. Copy the command of the operating system and run it on the computer:
    - **Windows**: in PowerShell as administrator.
-   - **Linux**: as root. The first line installs Perl when it is missing, as on a minimal Rocky
-     Linux.
-   - **macOS**: in Terminal, as an administrator.
+   - **Linux**: as root, for example after `sudo -i`.
+   - **macOS**: in Terminal. `sudo` asks the administrator password.
 
-The commands download GLPI Agent from its GitHub releases, install it, and send a first
-inventory. A few seconds later the computer shows in the **Agents** list of the page, and in
-**Assets > Computers** of GLPI.
+Each command is one line. It downloads the enrollment script of this module version,
+[`scripts/enroll.sh`](../scripts/enroll.sh) or [`scripts/enroll.ps1`](../scripts/enroll.ps1),
+from GitHub. The script installs Perl when it is missing, as on a minimal Rocky Linux, installs
+GLPI Agent from its GitHub releases, writes its settings in a file only root can read, and sends a
+first inventory. It ends with `GLPI Agent 1.21 is linked to ...`, or with the reason of the
+failure: refused credentials, changed certificate, inventory disabled. A few seconds later the
+computer shows in the **Agents** list of the page, and in **Assets > Computers** of GLPI.
+
+Run the same command again to change the settings of a computer, for example after a secret
+regeneration: an agent already installed is only reconfigured. The computer must reach
+`raw.githubusercontent.com` and `github.com`. On a closed network, download the script and the
+agent installer first.
 
 The commands contain the key secret. Anyone who has it can send computers to GLPI. Give them only
 to the people who install the agents.
@@ -85,10 +90,16 @@ the commands.
 
 ### Host name and certificate
 
-The agents keep the host name and, without Let's Encrypt, the fingerprint of the certificate.
-Once GLPI knows an agent, the **Settings** page locks the host name and the Let's Encrypt option.
-**Change them anyway** unlocks them for a real move, then every computer needs the new install
-commands.
+The agents keep the host name. Once GLPI knows an agent, the **Settings** page locks it.
+**Change the host name anyway** unlocks it for a real move, then every computer needs the new
+install command.
+
+Let's Encrypt can be turned on or off at any time. The agents check the certificate as usual, and
+also trust the fingerprint of the self-signed certificate of the node, pinned at install. A Let's
+Encrypt certificate passes the usual check, and its renewals change nothing. Back to the
+self-signed certificate, the pinned fingerprint matches. That certificate belongs to the node and
+lasts 10 years. A restore on another node, or a new Traefik, gives a new one: the computers
+installed without Let's Encrypt then need the install command again.
 
 ## 4. Deploy an application
 

@@ -9,6 +9,7 @@ import os
 import sys
 import json
 import ssl
+import re
 import socket
 import hashlib
 import agent
@@ -43,6 +44,28 @@ def certificate_fingerprint(host):
         return ""
 
 
+def pinned_fingerprints(host, lets_encrypt):
+    """Fingerprints the agents trust besides the normal certificate check."""
+    # Traefik serves its self-signed node certificate for a name it does not know. It lives in
+    # its state for 10 years: pinned, the agents keep working when Let's Encrypt is turned off
+    fingerprints = [certificate_fingerprint("ns8-glpi-default.invalid")]
+    # Without Let's Encrypt the host may have a certificate of its own, uploaded in NS8
+    if not lets_encrypt:
+        fingerprints.append(certificate_fingerprint(host))
+    return ",".join(dict.fromkeys(fp for fp in fingerprints if fp))
+
+
+def script_ref():
+    """Tag or commit the image is built from, so the computer gets the scripts of this module version."""
+    try:
+        with open(os.path.join(os.environ["AGENT_INSTALL_DIR"], "pypkg", "git-ref")) as fp:
+            ref = fp.read().strip()
+    except OSError:
+        ref = ""
+    # A detached checkout gives HEAD, which is no ref on GitHub
+    return ref if re.fullmatch(r"[0-9A-Za-z._/-]+", ref) and ref != "HEAD" else "main"
+
+
 route = agent.get_route(os.environ["MODULE_ID"])
 result = glpi_agents.run("get-enrollment")
 result.update({
@@ -51,6 +74,7 @@ result.update({
     "inventory": glpi_agents.agent_settings()["inventory"],
     "deploy": glpi_agents.agent_settings()["deploy"],
     "server_address": server_address(),
-    "ssl_fingerprint": certificate_fingerprint(os.environ.get("TRAEFIK_HOST", "")),
+    "ssl_fingerprint": pinned_fingerprints(os.environ.get("TRAEFIK_HOST", ""), route.get("lets_encrypt", False)),
+    "scripts_url": f"https://raw.githubusercontent.com/stephdl/ns8-glpi/{script_ref()}/scripts",
 })
 json.dump(result, fp=sys.stdout)

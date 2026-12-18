@@ -55,36 +55,6 @@
           :helper-text="$t('agents.tag_helper')"
           class="tag-input"
         />
-        <NsInlineNotification
-          v-if="!enrollment.lets_encrypt"
-          kind="warning"
-          :title="$t('agents.certificate_title')"
-          :description="$t('agents.certificate_description')"
-          :showCloseButton="false"
-          class="full-width"
-        />
-        <div v-if="!enrollment.lets_encrypt" class="bx--label">
-          {{ $t("agents.certificate_check") }}
-        </div>
-        <cv-radio-group
-          v-if="!enrollment.lets_encrypt"
-          vertical
-          class="certificate-choice"
-        >
-          <cv-radio-button
-            name="certificate"
-            :label="$t('agents.certificate_pin')"
-            value="pin"
-            v-model="certificateMode"
-            :disabled="!enrollment.ssl_fingerprint"
-          />
-          <cv-radio-button
-            name="certificate"
-            :label="$t('agents.certificate_skip')"
-            value="skip"
-            v-model="certificateMode"
-          />
-        </cv-radio-group>
         <NsTabs
           :container="false"
           :aria-label="$t('agents.os_tabs')"
@@ -135,6 +105,12 @@
               <code>{{ credentials.password }}</code>
             </dd>
           </template>
+          <template v-if="enrollment.ssl_fingerprint">
+            <dt>{{ $t("agents.ssl_fingerprint") }}</dt>
+            <dd>
+              <code>{{ enrollment.ssl_fingerprint }}</code>
+            </dd>
+          </template>
           <dt>{{ $t("agents.agent_version") }}</dt>
           <dd>
             <code>{{ agentVersion }}</code>
@@ -152,17 +128,13 @@ import { TaskService, UtilService } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import { GLPI_AGENT_VERSION } from "@/agentVersion";
 
-const RELEASES_URL =
-  "https://github.com/glpi-project/glpi-agent/releases/download";
+// Single quotes keep a value literal in sh and PowerShell, each escapes a quote its own way
+function shQuote(value) {
+  return "'" + String(value).replace(/'/g, "'\\''") + "'";
+}
 
-// One msiexec property in the single-quoted PowerShell format string of the command.
-// msiexec doubles a quote inside a quoted value, PowerShell doubles a single quote, -f doubles braces
-function msiProperty(name, value) {
-  const quoted = '"' + String(value).replace(/"/g, '""') + '"';
-  return `${name}=${quoted}`
-    .replace(/'/g, "''")
-    .replace(/{/g, "{{")
-    .replace(/}/g, "}}");
+function psQuote(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
 }
 
 export default {
@@ -179,7 +151,6 @@ export default {
       tag: "",
       loading: { regenerate: false },
       error: { regenerate: "" },
-      certificateMode: "pin",
       agentVersion: GLPI_AGENT_VERSION,
       osTabs: [
         {
@@ -223,37 +194,31 @@ export default {
         ? this.enrollment.server_url + "plugins/glpiinventory/"
         : this.enrollment.server_url;
     },
-    // Agent settings shared by the three systems, in the agent.cfg syntax
-    settings() {
-      const settings = [["server", this.agentServerUrl]];
-      if (this.tag) {
-        settings.push(["tag", this.tag]);
-      }
+    // Options of the enrollment scripts, the same on every system
+    options() {
+      const options = [["server", this.agentServerUrl]];
       if (this.credentials.clientId) {
-        settings.push(["oauth-client-id", this.credentials.clientId]);
-        settings.push(["oauth-client-secret", this.credentials.clientSecret]);
+        options.push(["client-id", this.credentials.clientId]);
       }
       if (this.credentials.user) {
-        settings.push(["user", this.credentials.user]);
-        settings.push(["password", this.credentials.password]);
+        options.push(["user", this.credentials.user]);
       }
-      if (!this.enrollment.lets_encrypt) {
-        if (this.certificateMode === "pin") {
-          settings.push(["ssl-fingerprint", this.enrollment.ssl_fingerprint]);
-        } else {
-          settings.push(["no-ssl-check", "1"]);
-        }
+      if (this.tag) {
+        options.push(["tag", this.tag]);
+      }
+      // Trusted besides the normal check: a Let's Encrypt certificate still passes
+      if (this.enrollment.ssl_fingerprint) {
+        options.push(["fingerprint", this.enrollment.ssl_fingerprint]);
       }
       // Lets GLPI ask the agent for an inventory now, from this server only
       if (this.enrollment.server_address) {
-        settings.push(["httpd-trust", this.enrollment.server_address]);
+        options.push(["httpd-trust", this.enrollment.server_address]);
       }
-      return settings;
+      options.push(["version", this.agentVersion]);
+      return options;
     },
-    configFile() {
-      return this.settings
-        .map(([name, value]) => `${name} = ${value}`)
-        .join("\n");
+    agentSecret() {
+      return this.credentials.clientSecret || this.credentials.password || "";
     },
     commands() {
       if (!this.enrollment || !this.secret) {
@@ -261,8 +226,8 @@ export default {
       }
       return {
         windows: this.windowsCommand(),
-        linux: this.linuxCommand(),
-        macos: this.macosCommand(),
+        linux: this.shellCommand(false),
+        macos: this.shellCommand(true),
       };
     },
   },
@@ -272,7 +237,6 @@ export default {
       this.enrollment = enrollment;
       this.key = key;
       this.tag = key ? key.name : "";
-      this.certificateMode = enrollment.ssl_fingerprint ? "pin" : "skip";
       this.isConfirmingRegenerate = false;
       this.error.regenerate = "";
       // Agents without authentication need no secret
@@ -311,67 +275,47 @@ export default {
       this.key = null;
       this.secret = null;
     },
+    // The secret goes through the environment, so it does not show in the process list
+    shellCommand(sudo) {
+      const args = this.options.map(
+        ([name, value]) => `--${name} ${shQuote(value)}`
+      );
+      if (this.withDeploy) {
+        args.push("--deploy");
+      }
+      const secret = this.agentSecret
+        ? `GLPI_AGENT_SECRET=${shQuote(this.agentSecret)} `
+        : "";
+      return (
+        `curl -fsSL ${this.enrollment.scripts_url}/enroll.sh \\\n` +
+        `    | ${sudo ? "sudo " : ""}${secret}sh -s -- ${args.join(" ")}`
+      );
+    },
     windowsCommand() {
-      const msi = `GLPI-Agent-${this.agentVersion}-x64.msi`;
-      const msiProperties = {
-        server: "SERVER",
-        tag: "TAG",
-        "oauth-client-id": "OAUTH_CLIENT_ID",
-        "oauth-client-secret": "OAUTH_CLIENT_SECRET",
-        user: "USER",
-        password: "PASSWORD",
-        "no-ssl-check": "NO_SSL_CHECK",
-        "ssl-fingerprint": "SSL_FINGERPRINT",
-        "httpd-trust": "HTTPD_TRUST",
+      const names = {
+        server: "-Server",
+        "client-id": "-ClientId",
+        user: "-User",
+        tag: "-Tag",
+        fingerprint: "-Fingerprint",
+        "httpd-trust": "-HttpdTrust",
+        version: "-Version",
       };
-      // Start-Process joins an argument array without quotes: a path or a tag with a space would split.
-      // One string with every value quoted keeps them whole
-      const args = ['/i "{0}"', "/quiet", "RUNNOW=1"];
-      for (const [name, value] of this.settings) {
-        args.push(msiProperty(msiProperties[name], value));
-      }
+      const args = this.options.map(
+        ([name, value]) => `${names[name]} ${psQuote(value)}`
+      );
       if (this.withDeploy) {
-        args.push("ADDLOCAL=feat_DEPLOY,feat_COLLECT");
+        args.push("-Deploy");
       }
-      return [
-        `$msi = "$env:TEMP\\${msi}"`,
-        `Invoke-WebRequest -UseBasicParsing -Uri '${RELEASES_URL}/${this.agentVersion}/${msi}' -OutFile $msi`,
-        `Start-Process msiexec.exe -Wait -ArgumentList ('${args.join(" ")}' -f $msi)`,
-      ].join("\n");
-    },
-    // The installer has no OAuth option: the settings go to a conf.d file, read after agent.cfg
-    linuxCommand() {
-      const installer = `glpi-agent-${this.agentVersion}-linux-installer.pl`;
-      const options = ["--install", "--silent"];
-      if (this.withDeploy) {
-        options.push("--type=deploy,collect");
+      const script = `& ([scriptblock]::Create((irm ${this.enrollment.scripts_url}/enroll.ps1))) ${args.join(" ")}`;
+      if (!this.agentSecret) {
+        return script;
       }
-      // Run as root: servers often have no sudo
-      return [
-        // Minimal installs such as Rocky Linux have no Perl, the installer needs it
-        "command -v perl >/dev/null || dnf -y install perl || apt-get -y install perl",
-        `curl -fsSLO ${RELEASES_URL}/${this.agentVersion}/${installer}`,
-        `perl ${installer} ${options.join(" ")}`,
-        // Created private before the secret goes in
-        "install -m 600 /dev/null /etc/glpi-agent/conf.d/ns8.cfg",
-        "cat > /etc/glpi-agent/conf.d/ns8.cfg <<'EOF'",
-        this.configFile,
-        "EOF",
-        "systemctl restart glpi-agent",
-        "glpi-agent --force",
-      ].join("\n");
-    },
-    macosCommand() {
-      const pkg = `GLPI-Agent-${this.agentVersion}_$(uname -m).pkg`;
-      return [
-        `curl -fsSLO ${RELEASES_URL}/${this.agentVersion}/${pkg}`,
-        `sudo installer -pkg ${pkg} -target /`,
-        "sudo install -m 600 /dev/null /Applications/GLPI-Agent/etc/conf.d/ns8.cfg",
-        "sudo tee /Applications/GLPI-Agent/etc/conf.d/ns8.cfg >/dev/null <<'EOF'",
-        this.configFile,
-        "EOF",
-        "sudo launchctl kickstart -k system/com.teclib.glpi-agent",
-      ].join("\n");
+      // Set inside the block, so a failed download does not leave the secret in the session
+      return (
+        `& { $env:GLPI_AGENT_SECRET=${psQuote(this.agentSecret)}; try { ${script} } ` +
+        "finally { Remove-Item Env:GLPI_AGENT_SECRET -ErrorAction SilentlyContinue } }"
+      );
     },
   },
 };
@@ -387,10 +331,6 @@ export default {
 
 .enrollment-tabs ::v-deep .bx--tabs__nav-item {
   max-width: none;
-}
-
-.certificate-choice {
-  margin-top: $spacing-05;
 }
 
 .tag-input {

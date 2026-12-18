@@ -76,7 +76,7 @@
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
               v-model="isLetsEncryptEnabled"
-              :disabled="stillLoading || isHostLocked"
+              :disabled="stillLoading"
               class="mg-bottom"
             >
               <template #tooltip>
@@ -529,7 +529,7 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
-    // Agents keep the host name and the certificate fingerprint: changing either cuts them off
+    // Agents keep the host name: changing it cuts them all off. The certificate may change, see the enrollment scripts
     isHostLocked() {
       return this.agentsCount > 0 && !this.isHostUnlocked;
     },

@@ -55,6 +55,17 @@ buildah run \
 
 # Add imageroot directory to the container image
 buildah add "${container}" imageroot /imageroot
+# The enrollment commands download the scripts of the tag of a release, or of the commit of any
+# other build: a branch moves and is deleted after the merge
+if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+    git_ref="${GITHUB_REF_NAME}"
+else
+    git_ref="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}"
+fi
+git_ref_file="$(mktemp)"
+printf '%s\n' "${git_ref}" > "${git_ref_file}"
+buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-ref
+rm -f "${git_ref_file}"
 buildah add "${container}" \
     "https://github.com/glpi-project/glpi-inventory-plugin/releases/download/${glpiinventory_version}/glpi-glpiinventory-${glpiinventory_version}.tar.bz2" \
     "/imageroot/glpi/glpiinventory-${glpiinventory_version}.tar.bz2"
