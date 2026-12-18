@@ -17,6 +17,13 @@
 # macOS the command exports it, then runs sudo --preserve-env=GLPI_AGENT_SECRET: written
 # "sudo GLPI_AGENT_SECRET=...", it would be an argument of sudo, readable with ps.
 # Running it again only updates the configuration: use it after a secret regeneration.
+#
+# With --update, it needs no secret and leaves the configuration alone: it only installs another
+# agent version, then sends an inventory. It exits at once when the version is already there, so
+# a GLPI deploy package can run it on every computer:
+#
+#   curl -fsSL https://raw.githubusercontent.com/stephdl/ns8-glpi/<tag>/scripts/enroll.sh \
+#       | sh -s -- --update --version <agent version>
 
 set -eu
 
@@ -29,6 +36,7 @@ tag=""
 fingerprint=""
 httpd_trust=""
 deploy=0
+update=0
 
 fail() {
     echo "ERROR: $*" >&2
@@ -44,15 +52,45 @@ while [ $# -gt 0 ]; do
         --fingerprint) fingerprint="$2"; shift 2 ;;
         --httpd-trust) httpd_trust="$2"; shift 2 ;;
         --deploy) deploy=1; shift ;;
+        --update) update=1; shift ;;
         --version) version="$2"; shift 2 ;;
         *) fail "unknown option $1" ;;
     esac
 done
 
-[ -n "$server" ] || fail "--server is required"
 [ "$(id -u)" = 0 ] || fail "run this script as root, for example after sudo -i"
+[ "$update" = 1 ] || [ -n "$server" ] || fail "--server is required"
 if [ -n "$client_id$user" ] && [ -z "${GLPI_AGENT_SECRET:-}" ]; then
     fail "set GLPI_AGENT_SECRET"
+fi
+
+case "$(uname -s)" in
+    Linux)
+        confdir=/etc/glpi-agent/conf.d
+        agent=/usr/bin/glpi-agent
+        ;;
+    Darwin)
+        confdir=/Applications/GLPI-Agent/etc/conf.d
+        agent=/Applications/GLPI-Agent/bin/glpi-agent
+        ;;
+    *)
+        fail "unsupported system $(uname -s)"
+        ;;
+esac
+
+# "GLPI Agent (1.21-1)" gives 1.21, nothing when the agent is missing
+installed_version() {
+    "$agent" --version 2>/dev/null | sed -n 's/^GLPI Agent (\([0-9][0-9.]*\)[-)].*/\1/p' | head -n 1
+}
+
+current=$(installed_version)
+if [ "$update" = 1 ]; then
+    [ -n "$current" ] || fail "GLPI Agent is not installed: use the install command of the Agents page"
+    [ -f "$confdir/ns8.cfg" ] || fail "this agent was not installed from the Agents page"
+    if [ "$current" = "$version" ]; then
+        echo "GLPI Agent $version is already installed"
+        exit 0
+    fi
 fi
 
 releases="https://github.com/glpi-project/glpi-agent/releases/download/$version"
@@ -61,8 +99,6 @@ trap 'rm -rf "$workdir"' EXIT
 
 case "$(uname -s)" in
     Linux)
-        confdir=/etc/glpi-agent/conf.d
-        agent=glpi-agent
         # Minimal installs such as Rocky Linux have no Perl, the installer is a Perl script
         if ! command -v perl >/dev/null 2>&1; then
             if command -v dnf >/dev/null 2>&1; then
@@ -76,46 +112,45 @@ case "$(uname -s)" in
         installer="glpi-agent-$version-linux-installer.pl"
         curl -fsSL -o "$workdir/$installer" "$releases/$installer" || fail "cannot download $installer"
         type=""
-        # Deploy and collect tasks are not installed by default since agent 1.8
+        # Deploy and collect tasks are not installed by default since agent 1.8.
+        # An update keeps the tasks already installed: the installer selects them by itself
         if [ "$deploy" = 1 ]; then type="--type=deploy,collect"; fi
         # shellcheck disable=SC2086
         perl "$workdir/$installer" --install --silent $type || fail "the agent installer failed"
         ;;
     Darwin)
-        confdir=/Applications/GLPI-Agent/etc/conf.d
-        agent=/Applications/GLPI-Agent/bin/glpi-agent
         # The package names follow uname -m: arm64 or x86_64
         pkg="GLPI-Agent-${version}_$(uname -m).pkg"
-        if [ "$("$agent" --version 2>/dev/null | grep -o "$version" || true)" != "$version" ]; then
+        if [ "$current" != "$version" ]; then
             curl -fsSL -o "$workdir/$pkg" "$releases/$pkg" || fail "cannot download $pkg"
             installer -pkg "$workdir/$pkg" -target / >/dev/null || fail "the agent package failed to install"
         fi
         ;;
-    *)
-        fail "unsupported system $(uname -s)"
-        ;;
 esac
+[ "$(installed_version)" = "$version" ] || fail "GLPI Agent $version did not install, $(installed_version) is there"
 
 # The installer has no OAuth option: the settings go to a conf.d file, read after agent.cfg.
 # It is written private, then moved in place, so the secret is never readable by others
-mkdir -p "$confdir"
-umask 077
-{
-    echo "server = $server"
-    if [ -n "$tag" ]; then echo "tag = $tag"; fi
-    if [ -n "$client_id" ]; then
-        echo "oauth-client-id = $client_id"
-        echo "oauth-client-secret = $GLPI_AGENT_SECRET"
-    elif [ -n "$user" ]; then
-        echo "user = $user"
-        echo "password = $GLPI_AGENT_SECRET"
-    fi
-    # A pinned fingerprint is trusted besides the normal check: a Let's Encrypt certificate still passes
-    if [ -n "$fingerprint" ]; then echo "ssl-fingerprint = $fingerprint"; fi
-    # Lets GLPI ask for an inventory now, from this server only
-    if [ -n "$httpd_trust" ]; then echo "httpd-trust = $httpd_trust"; fi
-} > "$workdir/ns8.cfg"
-mv -f "$workdir/ns8.cfg" "$confdir/ns8.cfg"
+if [ "$update" = 0 ]; then
+    mkdir -p "$confdir"
+    umask 077
+    {
+        echo "server = $server"
+        if [ -n "$tag" ]; then echo "tag = $tag"; fi
+        if [ -n "$client_id" ]; then
+            echo "oauth-client-id = $client_id"
+            echo "oauth-client-secret = $GLPI_AGENT_SECRET"
+        elif [ -n "$user" ]; then
+            echo "user = $user"
+            echo "password = $GLPI_AGENT_SECRET"
+        fi
+        # A pinned fingerprint is trusted besides the normal check: a Let's Encrypt certificate still passes
+        if [ -n "$fingerprint" ]; then echo "ssl-fingerprint = $fingerprint"; fi
+        # Lets GLPI ask for an inventory now, from this server only
+        if [ -n "$httpd_trust" ]; then echo "httpd-trust = $httpd_trust"; fi
+    } > "$workdir/ns8.cfg"
+    mv -f "$workdir/ns8.cfg" "$confdir/ns8.cfg"
+fi
 
 case "$(uname -s)" in
     Linux) systemctl restart glpi-agent ;;
@@ -126,7 +161,11 @@ esac
 log="$workdir/first-run.log"
 "$agent" --force --logger=stderr >"$log" 2>&1 || true
 if grep -q "New inventory" "$log"; then
-    echo "GLPI Agent $version is linked to $server"
+    if [ "$update" = 1 ]; then
+        echo "GLPI Agent updated from $current to $version"
+    else
+        echo "GLPI Agent $version is linked to $server"
+    fi
     exit 0
 fi
 grep -E "\[error\]" "$log" >&2 || tail -5 "$log" >&2
