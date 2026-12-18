@@ -173,12 +173,10 @@ run of it on a test instance.
 
    ![Package ready](images/deploy/04-package-ready.png)
 
-Examples of commands:
+Examples of commands for Linux:
 
 | System | Install | Remove |
 |---|---|---|
-| Windows, MSI file | `msiexec /i "Firefox Setup 128.0.msi" /quiet /norestart` | `msiexec /x {PRODUCT-CODE} /quiet /norestart` |
-| Windows, winget | `winget install --id Mozilla.Firefox -e --silent --accept-package-agreements --accept-source-agreements` | `winget uninstall --id Mozilla.Firefox -e --silent` |
 | Debian, Ubuntu | `DEBIAN_FRONTEND=noninteractive apt-get -y install htop` | `DEBIAN_FRONTEND=noninteractive apt-get -y remove htop` |
 | Rocky, RHEL | `dnf -y install htop` | `dnf -y remove htop` |
 
@@ -188,7 +186,62 @@ One command can cover Debian and Rocky, as in the screenshots:
 if command -v dnf >/dev/null; then dnf -y install htop; else DEBIAN_FRONTEND=noninteractive apt-get -y install htop; fi
 ```
 
-To remove a software, create a second package with the remove command.
+### Software for Windows
+
+The examples target Windows 11: Windows 10 is out of support. A deploy action runs its command as
+**SYSTEM**, with nobody in front of the screen, so every installer must run silent. There are
+three ways, from the most to the least predictable. None of the Windows commands below could be
+tried on a real computer for this guide: try a package on one computer before sending it to all.
+
+**1. The installer file in the package.** Add the MSI or EXE in the **Files** part of the package:
+the agent downloads it from GLPI, then the action runs it. No Internet access and no outside
+repository are needed, and the version is the one you tested. Large files load GLPI: the
+**Mirror servers** of the Deploy menu let the computers of a site download them locally.
+
+| Installer | Install | Remove |
+|---|---|---|
+| MSI | `msiexec /i "Firefox Setup 128.0.msi" /quiet /norestart` | `msiexec /x {PRODUCT-CODE} /quiet /norestart` |
+| EXE | the silent switch of the vendor, often `/S`, `/silent` or `/quiet` | the uninstaller of the vendor, with the same switch |
+
+The product code of an MSI shows with
+`Get-CimInstance Win32_Product | Where-Object Name -like "*Firefox*" | Select-Object Name, IdentifyingNumber`.
+
+**2. winget.** It comes with Windows 11 and has a large catalog, but it is an app of each user: the
+SYSTEM account does not find `winget` in its path, and a plain `winget install` fails in a deploy
+job. Call it by its full path, and add `--scope machine` so the software is installed for every
+user:
+
+```bat
+powershell -NoProfile -Command "$w = Resolve-Path 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Select-Object -Last 1; & $w install --id Mozilla.Firefox -e --silent --scope machine --accept-package-agreements --accept-source-agreements"
+```
+
+To remove it, the same command with `uninstall --id Mozilla.Firefox -e --silent`. The catalog
+installers come from the vendors: a few of them ignore the silent switch, try them first.
+
+**3. Chocolatey.** It is made to run unattended as SYSTEM, and `choco upgrade all -y` updates every
+software it installed. It must be installed first, with its own package:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))"
+```
+
+Then each software is one command. Use the full path, since a new path is not read by the agent
+until it restarts:
+
+```bat
+C:\ProgramData\chocolatey\bin\choco.exe install firefox -y --no-progress
+```
+
+To remove it: `C:\ProgramData\chocolatey\bin\choco.exe uninstall firefox -y`. The public
+Chocolatey repository limits the downloads, and its packages are kept by volunteers: for many
+computers, an internal repository or the paid edition is safer.
+
+In short: the installer file for the software that matters, winget for the rest on Windows 11, and
+Chocolatey when it is already in use.
+
+### Remove a software
+
+Create a second package with the remove command of the tables above, and send it the same way.
 
 ### Send it to the computers
 
