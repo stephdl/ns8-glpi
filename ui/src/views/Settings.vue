@@ -285,6 +285,99 @@
               ref="mail_from"
             />
 
+            <!-- agents -->
+            <h4 class="mg-bottom-md mg-top">
+              {{ $t("settings.agents") }}
+            </h4>
+            <cv-radio-group
+              :legend="$t('settings.inventory')"
+              vertical
+              class="mg-bottom"
+            >
+              <cv-radio-button
+                v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                :key="'inventory-' + state"
+                name="inventory"
+                :label="$t('settings.inventory_' + state)"
+                :value="state"
+                v-model="inventory"
+                :disabled="stillLoading"
+              />
+            </cv-radio-group>
+            <template v-if="inventory === 'enabled'">
+              <cv-radio-group
+                :legend="$t('settings.inventory_auth')"
+                vertical
+                class="mg-bottom"
+              >
+                <cv-radio-button
+                  v-for="auth in ['client_credentials', 'basic_auth', 'none']"
+                  :key="'auth-' + auth"
+                  name="inventory_auth"
+                  :label="$t('settings.inventory_auth_' + auth)"
+                  :value="auth"
+                  v-model="inventoryAuth"
+                  :disabled="stillLoading"
+                />
+              </cv-radio-group>
+              <NsInlineNotification
+                v-if="inventoryAuth === 'none'"
+                kind="warning"
+                :title="$t('settings.inventory_auth_none_title')"
+                :description="$t('settings.inventory_auth_none_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+            </template>
+            <cv-radio-group
+              :legend="$t('settings.deploy')"
+              vertical
+              class="mg-bottom"
+            >
+              <cv-radio-button
+                v-for="state in ['enabled', 'disabled', 'unmanaged']"
+                :key="'deploy-' + state"
+                name="deploy"
+                :label="$t('settings.deploy_' + state)"
+                :value="state"
+                v-model="deploy"
+                :disabled="stillLoading"
+              />
+            </cv-radio-group>
+            <NsInlineNotification
+              v-if="error.deploy"
+              kind="error"
+              :title="$t('settings.deploy')"
+              :description="$t(error.deploy)"
+              :showCloseButton="false"
+              class="maxwidth"
+            />
+            <NsInlineNotification
+              v-if="deploy === 'enabled'"
+              kind="info"
+              :title="$t('settings.deploy_enabled_title')"
+              :description="$t('settings.deploy_enabled_description')"
+              :showCloseButton="false"
+              class="maxwidth"
+            />
+            <NsToggle
+              value="agentRemoteTrigger"
+              :label="$t('settings.agent_remote_trigger')"
+              v-model="isAgentRemoteTriggerEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                {{ $t("settings.agent_remote_trigger_tooltip") }}
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+
             <NsInlineNotification
               v-if="error.configureModule"
               kind="error"
@@ -394,6 +487,10 @@ export default {
       isLdapSyncEnabled: true,
       smarthost: { enabled: false, host: "" },
       mailFrom: "",
+      inventory: "unmanaged",
+      inventoryAuth: "client_credentials",
+      deploy: "unmanaged",
+      isAgentRemoteTriggerEnabled: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -414,6 +511,7 @@ export default {
         admin_group: "",
         ldap_sync: "",
         mail_from: "",
+        deploy: "",
       },
     };
   },
@@ -613,6 +711,10 @@ export default {
       this.isLdapSyncEnabled = hasDomain ? config.ldap_sync : true;
       this.smarthost = config.smarthost;
       this.mailFrom = config.mail_from;
+      this.inventory = config.inventory;
+      this.inventoryAuth = config.inventory_auth;
+      this.deploy = config.deploy;
+      this.isAgentRemoteTriggerEnabled = config.agent_remote_trigger;
       this.isChangePassword = false;
       this.adminPassword = "";
 
@@ -767,6 +869,10 @@ export default {
         admin_group: ldap ? this.adminGroup || "" : "",
         ldap_sync: ldap && this.isLdapSyncEnabled,
         mail_from: this.mailFrom,
+        inventory: this.inventory,
+        inventory_auth: this.inventoryAuth,
+        deploy: this.deploy,
+        agent_remote_trigger: this.isAgentRemoteTriggerEnabled,
       };
       if (this.isPasswordActive) {
         data.admin_password = this.adminPassword;
