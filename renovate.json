@@ -27,6 +27,13 @@
         "glpi-project/glpi-inventory-plugin"
       ],
       "allowedVersions": "/^1\\.7\\./"
+    },
+    {
+      "description": "The 1.22 RPM declares almost no Perl dependency and the agent does not start on Rocky Linux 9",
+      "matchPackageNames": [
+        "glpi-project/glpi-agent"
+      ],
+      "allowedVersions": "!/^1\\.22$/"
     }
   ],
   "customManagers": [

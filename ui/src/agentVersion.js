@@ -4,4 +4,4 @@
 //
 
 // renovate: datasource=github-releases packageName=glpi-project/glpi-agent
-export const GLPI_AGENT_VERSION = "1.22";
+export const GLPI_AGENT_VERSION = "1.21";
