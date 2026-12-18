@@ -162,6 +162,7 @@ it gets a new host name. With `replace`, a move, it runs `configure-module` with
 | `get-enrollment` | server URL, certificate fingerprint, inventory and deploy state, enrollment keys without their secret |
 | `regenerate-agent-credentials` | new secret for one enrollment key, or new password for the shared login, and revokes the tokens of the old one. Secrets are shown only here and at key creation, never read back. Named outside `get-*`, `list-*`, `show-*`, `read-*`, which the NS8 reader role may run |
 | `add-enrollment-key`, `remove-enrollment-key` | create or delete a GLPI OAuth client named `ns8-<name>`, with the inventory scope. Removing it revokes its tokens |
+| `get-health` | counters for the Status page: agents seen today or silent for 7 days, inventory and deploy state, emails waiting or failing, last run and failures of the GLPI automatic actions |
 | `list-agents` | the agents GLPI knows, with tag, version, address, last contact and tasks |
 | `clone-module`, `restore-module` | copy and restore |
 | `destroy-module` | releases the user domain |

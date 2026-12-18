@@ -276,6 +276,13 @@ Check the generated basic authentication lets an agent in
     Should End With    ${output}    401
     Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory_auth":"client_credentials"}
 
+Check the health counters
+    ${health} =    Run task    module/${module_id}/get-health    {}
+    Should Be True    ${health['running']}
+    Should Be True    ${health['agents']['total']} >= 1
+    # The container runs the GLPI automatic actions every minute
+    Should Be True    ${health['cron']['last_run']} > 0
+
 Check deploy needs authentication
     ${output} =    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"inventory":"enabled","inventory_auth":"none","deploy":"enabled"}
     ...    decode_json=${FALSE}    rc_expected=2

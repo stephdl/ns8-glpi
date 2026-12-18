@@ -141,6 +141,15 @@ Package deployment installs the GLPI Inventory plugin shipped with the module. T
 deactivates the plugin but keeps its packages and tasks. A plugin installed by hand from the
 marketplace is never replaced.
 
+## GLPI health on the Status page
+
+The **GLPI health** cards of the Status page show the agents seen today and those silent for 7
+days, the agent authentication and the deploy plugin, the emails waiting or failed, and the last
+run of the GLPI automatic actions. A warning shows when the agents do not authenticate, when the
+inventory has no authentication method, when emails fail, or when the automatic actions did not
+run for 15 minutes. The container runs them every minute: a longer silence means they stopped,
+and emails and deploy jobs wait. Restart the application then.
+
 ## Backup, restore, clone and move
 
 The backup holds a dump of the database, the database passwords and the `glpi-data` volume. The

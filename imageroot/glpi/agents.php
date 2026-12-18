@@ -207,6 +207,52 @@ function cmd_list_agents(): array
     return ['agents' => $agents];
 }
 
+// Light counters for the Status page: one query each, no secret
+function cmd_health(): array
+{
+    global $DB;
+
+    $count = fn(string $table, array $where = []) => (int) $DB->request([
+        'COUNT' => 'cpt',
+        'FROM'  => $table,
+        'WHERE' => $where,
+    ])->current()['cpt'];
+    // Compared in SQL: PHP and the database session may not share a time zone
+    $since = fn(int $days) => new Glpi\DBAL\QueryExpression('NOW() - INTERVAL ' . $days . ' DAY');
+
+    $config = Config::getConfigurationValues('inventory', ['enabled_inventory', 'auth_required']);
+
+    // The container runs front/cron.php every minute: it launches the external tasks
+    $last_run = $DB->request([
+        'SELECT' => [new Glpi\DBAL\QueryExpression('UNIX_TIMESTAMP(MAX(' . $DB->quoteName('lastrun') . '))', 'last_run')],
+        'FROM'   => CronTask::getTable(),
+        'WHERE'  => ['mode' => CronTask::MODE_EXTERNAL],
+    ])->current()['last_run'];
+    $failed_tasks = [];
+    foreach ($DB->request(['SELECT' => ['itemtype', 'name'], 'FROM' => CronTask::getTable(), 'WHERE' => ['state' => CronTask::STATE_ERROR]]) as $row) {
+        $failed_tasks[] = $row['name'];
+    }
+
+    return [
+        'agents' => [
+            'total'     => $count(Agent::getTable()),
+            'active_1d' => $count(Agent::getTable(), ['last_contact' => ['>=', $since(1)]]),
+            'silent_7d' => $count(Agent::getTable(), ['OR' => [['last_contact' => null], ['last_contact' => ['<', $since(7)]]]]),
+        ],
+        'inventory_enabled' => (bool) ($config['enabled_inventory'] ?? false),
+        'auth_required'     => (string) ($config['auth_required'] ?? ''),
+        'deploy_plugin'     => deploy_plugin_state(),
+        'notifications' => [
+            'queued'  => $count(QueuedNotification::getTable(), ['is_deleted' => 0, 'sent_time' => null]),
+            'failing' => $count(QueuedNotification::getTable(), ['is_deleted' => 0, 'sent_time' => null, 'sent_try' => ['>', 0]]),
+        ],
+        'cron' => [
+            'last_run'     => (int) $last_run,
+            'failed_tasks' => $failed_tasks,
+        ],
+    ];
+}
+
 $args = json_decode(getenv('NS8_ARGS') ?: '{}', true) ?? [];
 $result = null;
 \Session::callAsSystem(function () use ($args, &$result) {
@@ -216,6 +262,7 @@ $result = null;
         'add-key'        => cmd_add_key($args),
         'remove-key'     => cmd_remove_key($args),
         'list-agents'    => cmd_list_agents(),
+        'health'         => cmd_health(),
         default          => fail('unknown command ' . getenv('NS8_COMMAND')),
     };
 });
