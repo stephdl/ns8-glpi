@@ -54,7 +54,8 @@ if ($Fingerprint) { $settings["ssl-fingerprint"] = $Fingerprint }
 if ($HttpdTrust) { $settings["httpd-trust"] = $HttpdTrust }
 
 $agentDir = "$env:ProgramFiles\GLPI-Agent"
-$agent = "$agentDir\perl\bin\glpi-agent.exe"
+# perl\bin\glpi-agent.exe is the service's renamed perl.exe: --version gives the Perl version
+$agent = "$agentDir\glpi-agent.bat"
 $key = "HKLM:\SOFTWARE\GLPI-Agent"
 
 # "GLPI Agent (1.21-1)" gives 1.21, nothing when the agent is missing
@@ -110,7 +111,9 @@ if (-not $Update) {
     # Only an administrator may read the secret
     $acl = Get-Acl $key
     $acl.SetAccessRuleProtection($true, $false)
-    foreach ($who in @("BUILTIN\Administrators", "NT AUTHORITY\SYSTEM")) {
+    # SIDs of Administrators and SYSTEM: their names are translated on a non-English Windows
+    foreach ($sid in @("S-1-5-32-544", "S-1-5-18")) {
+        $who = New-Object Security.Principal.SecurityIdentifier($sid)
         $rule = New-Object Security.AccessControl.RegistryAccessRule($who, "FullControl", "ContainerInherit", "None", "Allow")
         $acl.AddAccessRule($rule)
     }
@@ -120,7 +123,8 @@ if (-not $Update) {
 Restart-Service -Name glpi-agent
 
 # A first inventory now proves the link, and tells why when it fails
-$log = & $agent --force --logger=stderr 2>&1 | Out-String
+# Windows PowerShell 5.1 turns each stderr line into an error that "Stop" makes fatal
+$log = & { $ErrorActionPreference = "Continue"; & $agent --force --logger=stderr 2>&1 | Out-String }
 if ($log -match "New inventory") {
     if ($Update) { Write-Host "GLPI Agent updated from $current to $Version" }
     else { Write-Host "GLPI Agent $Version is linked to $Server" }

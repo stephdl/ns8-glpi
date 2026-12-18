@@ -55,6 +55,19 @@
           :helper-text="$t('agents.tag_helper')"
           class="tag-input"
         />
+        <NsTextInput
+          v-model.trim="httpdTrust"
+          :label="$t('agents.httpd_trust')"
+          :helper-text="
+            $t('agents.httpd_trust_helper', {
+              address: enrollment.server_address || '-',
+            })
+          "
+          :invalid-message="
+            httpdTrustInvalid ? $t('agents.httpd_trust_invalid') : ''
+          "
+          class="trust-input"
+        />
         <NsTabs
           :container="false"
           :aria-label="$t('agents.os_tabs')"
@@ -111,6 +124,12 @@
               <code>{{ enrollment.ssl_fingerprint }}</code>
             </dd>
           </template>
+          <template v-if="httpdTrust && !httpdTrustInvalid">
+            <dt>{{ $t("agents.httpd_trust") }}</dt>
+            <dd>
+              <code>{{ httpdTrust }}</code>
+            </dd>
+          </template>
           <dt>{{ $t("agents.agent_version") }}</dt>
           <dd>
             <code>{{ agentVersion }}</code>
@@ -149,6 +168,7 @@ export default {
       secret: null,
       isConfirmingRegenerate: false,
       tag: "",
+      httpdTrust: "",
       loading: { regenerate: false },
       error: { regenerate: "" },
       agentVersion: GLPI_AGENT_VERSION,
@@ -194,6 +214,13 @@ export default {
         ? this.enrollment.server_url + "plugins/glpiinventory/"
         : this.enrollment.server_url;
     },
+    // Names, IP addresses or CIDR networks, comma separated, as the agent reads them
+    httpdTrustInvalid() {
+      return (
+        this.httpdTrust !== "" &&
+        !/^[0-9A-Za-z.:/-]+(\s*,\s*[0-9A-Za-z.:/-]+)*$/.test(this.httpdTrust)
+      );
+    },
     // Options of the enrollment scripts, the same on every system
     options() {
       const options = [["server", this.agentServerUrl]];
@@ -210,9 +237,9 @@ export default {
       if (this.enrollment.ssl_fingerprint) {
         options.push(["fingerprint", this.enrollment.ssl_fingerprint]);
       }
-      // Lets GLPI ask the agent for an inventory now, from this server only
-      if (this.enrollment.server_address) {
-        options.push(["httpd-trust", this.enrollment.server_address]);
+      // Lets GLPI ask the agent for an inventory now, from these addresses only
+      if (this.httpdTrust && !this.httpdTrustInvalid) {
+        options.push(["httpd-trust", this.httpdTrust]);
       }
       options.push(["version", this.agentVersion]);
       return options;
@@ -237,6 +264,8 @@ export default {
       this.enrollment = enrollment;
       this.key = key;
       this.tag = key ? key.name : "";
+      // The agent resolves a name again every minute: it follows an address change, an IP does not
+      this.httpdTrust = new URL(enrollment.server_url).hostname;
       this.isConfirmingRegenerate = false;
       this.error.regenerate = "";
       // Agents without authentication need no secret
@@ -343,7 +372,8 @@ export default {
   max-width: none;
 }
 
-.tag-input {
+.tag-input,
+.trust-input {
   max-width: 24rem;
   margin-bottom: $spacing-05;
 }

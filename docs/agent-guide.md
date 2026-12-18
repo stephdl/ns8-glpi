@@ -107,18 +107,44 @@ The install commands give the agent version of the module. When a new module rel
 the **Agents** list tags the older agents **Outdated**, and the Status page counts them. An agent
 never updates by itself: the installer sets local packages, outside any repository.
 
-Click **Update agents** on the **Agents** page. The commands need no secret: the computer keeps
-its key, tag and settings. They do nothing on a computer already up to date.
+Click **Update agents** on the **Agents** page. The window gives two sets of commands, one to run
+by hand and one for GLPI deploy. They need no secret: the computer keeps its key, tag and settings.
 
-- **One computer**: run the command as for the install. It ends with
-  `GLPI Agent updated from 1.21 to 1.23`.
-- **Every computer, with GLPI deploy**: create a package with one **Command** action for each
-  system, the command line of the page, and the check **Return code is equal to** `0`. Send it
-  with a task to all the computers, or to a group. The agent replaces itself, so the command only
-  schedules the update 30 seconds later, with `systemd-run` on Linux, a scheduled task on Windows,
-  and a background shell on macOS. The job ends with success at once, then the agent shows its
-  new version at its next contact. Keep the task active: a computer that was off gets the update
-  at its next contact, the others do nothing.
+![Update agents window](images/deploy/win-agent-update-modal.png)
+
+### By hand, on one computer
+
+Run the command of **One computer** as for the install: in PowerShell as administrator on
+Windows, as root on Linux, in Terminal on macOS. It ends with
+`GLPI Agent updated from 1.21 to 1.23`. On a computer already up to date it prints
+`GLPI Agent 1.21 is already installed` and stops.
+
+### With GLPI deploy, on every computer
+
+This needs package deployment, see the next section.
+
+1. Create one package for each system, for example **GLPI Agent update (Windows)**, with one
+   **Command** action: the command line of **Every computer** for that system, and the check
+   **Return code is equal to** `0`. A Windows command fails on Linux, so do not mix the systems
+   in one package.
+2. Send each package with a task to the computers of its system. A **Dynamic group** on the
+   operating system name keeps the list right as computers come and go.
+
+The agent replaces itself, so the command only schedules the update 30 seconds later: a scheduled
+task named **GLPI Agent update** on Windows, `systemd-run` on Linux, a background shell on macOS.
+The job ends with success at once, then the agent shows its new version at its next contact. On a
+computer already up to date, the command does nothing and the job ends with success too.
+
+On Windows 11, a computer already on the module version ran the package with success and kept its
+agent. An update from an older version was not tried on Windows for this guide.
+
+### Keep the agents up to date
+
+Leave the task active, with **Permit to re-prepare task after run** checked. A computer that was
+off gets the update when it comes back, and the others do nothing. When a new module release
+raises the agent version, the command changes: open **Update agents** again and paste the new
+command in each package. GLPI refuses to change a package while an active task uses it, with
+**Modification Denied**: uncheck **Active** on the task, change the package, then check it again.
 
 On Debian and Ubuntu the installer refuses to install an older version over a newer one.
 
@@ -188,23 +214,37 @@ if command -v dnf >/dev/null; then dnf -y install htop; else DEBIAN_FRONTEND=non
 
 ### Software for Windows
 
-The examples target Windows 11: Windows 10 is out of support. A deploy action runs its command as
-**SYSTEM**, with nobody in front of the screen, so every installer must run silent. There are
-three ways, from the most to the least predictable. None of the Windows commands below could be
-tried on a real computer for this guide: try a package on one computer before sending it to all.
+The commands below were tried on Windows 11 with GLPI Agent 1.21. A deploy action runs its
+command as **SYSTEM**, with nobody in front of the screen, so every installer must run silent. The
+command starts in a work folder of the agent, under `C:\Program Files\GLPI-Agent\var\`, where the
+files of the package are downloaded. GLPI keeps only the last 10 lines of output of each command.
 
-**1. The installer file in the package.** Add the MSI or EXE in the **Files** part of the package:
-the agent downloads it from GLPI, then the action runs it. No Internet access and no outside
-repository are needed, and the version is the one you tested. Large files load GLPI: the
-**Mirror servers** of the Deploy menu let the computers of a site download them locally.
+There are three ways, from the most to the least predictable.
+
+**1. The installer file in the package.** In the **Files** part of the package, pick the type
+**Upload from computer** and the MSI or EXE, up to 20 MiB. The agent downloads it from GLPI, then
+the action runs it. No Internet access and no outside repository are needed, and the version is
+the one you tested. Large files load GLPI: the **Mirror servers** of the Deploy menu let the
+computers of a site download them locally.
+
+![File of a package](images/deploy/win-01-msi-file.png)
+
+The action gives the file name alone, since the command runs in the folder of the file:
+
+![MSI install action](images/deploy/win-02-msi-action.png)
 
 | Installer | Install | Remove |
 |---|---|---|
-| MSI | `msiexec /i "Firefox Setup 128.0.msi" /quiet /norestart` | `msiexec /x {PRODUCT-CODE} /quiet /norestart` |
+| MSI | `msiexec /i "7z2601-x64.msi" /quiet /norestart` | `msiexec /x {23170F69-40C1-2702-2601-000001000000} /quiet /norestart` |
 | EXE | the silent switch of the vendor, often `/S`, `/silent` or `/quiet` | the uninstaller of the vendor, with the same switch |
 
-The product code of an MSI shows with
-`Get-CimInstance Win32_Product | Where-Object Name -like "*Firefox*" | Select-Object Name, IdentifyingNumber`.
+A newer MSI of the same software most often replaces the old one: 7-Zip 26.01 sent over 7-Zip
+25.01 left a single 7-Zip. The remove command needs the product code of the MSI. To read it, send
+a package with this command, then open its log in **Job executions**:
+
+```bat
+powershell -NoProfile -Command "Get-CimInstance Win32_Product | Where-Object Name -like '*7-Zip*' | Select-Object Name, IdentifyingNumber"
+```
 
 **2. winget.** It comes with Windows 11 and has a large catalog, but it is an app of each user: the
 SYSTEM account does not find `winget` in its path, and a plain `winget install` fails in a deploy
@@ -212,14 +252,31 @@ job. Call it by its full path, and add `--scope machine` so the software is inst
 user:
 
 ```bat
-powershell -NoProfile -Command "$w = Resolve-Path 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Select-Object -Last 1; & $w install --id Mozilla.Firefox -e --silent --scope machine --accept-package-agreements --accept-source-agreements"
+powershell -NoProfile -Command "$w = Resolve-Path 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Select-Object -Last 1; & $w install --id Notepad++.Notepad++ -e --silent --scope machine --accept-package-agreements --accept-source-agreements"
 ```
 
-To remove it, the same command with `uninstall --id Mozilla.Firefox -e --silent`. The catalog
-installers come from the vendors: a few of them ignore the silent switch, try them first.
+Add `--version 8.9.8` to install a given version. To remove the software, the same command with
+`uninstall --id Notepad++.Notepad++ -e --silent`. The catalog installers come from the vendors: a
+few of them ignore the silent switch, try them first.
 
-**3. Chocolatey.** It is made to run unattended as SYSTEM, and `choco upgrade all -y` updates every
-software it installed. It must be installed first, with its own package:
+![winget install log](images/deploy/win-08-winget-log.png)
+
+To update, use `upgrade` in place of `install`. When there is nothing to update, winget returns
+`0x8A15002B` and the job shows an error:
+
+![winget upgrade with nothing to update](images/deploy/win-09-winget-no-update-error.png)
+
+A check accepts one return code only, and two checks do not add up: the agent stops at the first
+one that fails. So the command turns that code into 0 itself:
+
+```bat
+powershell -NoProfile -Command "$w = Resolve-Path 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Select-Object -Last 1; & $w upgrade --id Notepad++.Notepad++ -e --silent --scope machine --accept-package-agreements --accept-source-agreements; $c = $LASTEXITCODE; if ($c -eq -1978335189) { exit 0 }; exit $c"
+```
+
+![winget upgrade action](images/deploy/win-03-winget-action.png)
+
+**3. Chocolatey.** It is made to run unattended as SYSTEM, and returns 0 when there is nothing to
+do. It must be installed first, with its own package:
 
 ```bat
 powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))"
@@ -228,13 +285,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager
 Then each software is one command. Use the full path, since a new path is not read by the agent
 until it restarts:
 
-```bat
-C:\ProgramData\chocolatey\bin\choco.exe install firefox -y --no-progress
-```
+| Task | Command |
+|---|---|
+| Install | `C:\ProgramData\chocolatey\bin\choco.exe install putty -y --no-progress` |
+| Update one software | `C:\ProgramData\chocolatey\bin\choco.exe upgrade putty -y --no-progress` |
+| Update all it installed | `C:\ProgramData\chocolatey\bin\choco.exe upgrade all -y --no-progress` |
+| Remove | `C:\ProgramData\chocolatey\bin\choco.exe uninstall putty -y` |
 
-To remove it: `C:\ProgramData\chocolatey\bin\choco.exe uninstall firefox -y`. The public
-Chocolatey repository limits the downloads, and its packages are kept by volunteers: for many
-computers, an internal repository or the paid edition is safer.
+The public Chocolatey repository limits the downloads, and its packages are kept by volunteers:
+for many computers, an internal repository or the paid edition is safer.
 
 In short: the installer file for the software that matters, winget for the rest on Windows 11, and
 Chocolatey when it is already in use.
@@ -264,14 +323,36 @@ Create a second package with the remove command of the tables above, and send it
 
    ![Job target and actor](images/deploy/07-job-actor.png)
 
-5. GLPI prepares the job within a minute. Each agent picks it up at its next contact, or right away
-   with `glpi-agent --force` on the computer.
+   One job can send several packages: they run one after the other.
+
+   ![Job with several packages](images/deploy/win-05-job.png)
+
+5. GLPI prepares the job within a minute. Each agent picks it up at its next contact. To run it
+   now, click **Request inventory** on the page of the computer in GLPI (see the last section), or
+   run `glpi-agent --force` on the computer. On Windows, in PowerShell as administrator:
+   `& "C:\Program Files\GLPI-Agent\glpi-agent.bat" --force`.
 
 The **Job executions** tab of the task shows how many computers are prepared, running, successful
 or in error. Click a state to see the computers and the output of the commands: a failed command
 shows its return code and its last lines.
 
 ![Job executions](images/deploy/08-job-executions.png)
+
+![Job executions on Windows](images/deploy/win-07-job-executions.png)
+
+A job in error is prepared again every minute, and runs again at each contact of the agent until
+it succeeds. Fix the package, or uncheck **Active** on the task, to stop it.
+
+### Update the software on a schedule
+
+A task can keep the software up to date. Its package runs an update command, such as
+`choco upgrade all` or the winget `upgrade` command above. Check
+**Permit to re-prepare task after run** on the task: after a successful run, GLPI prepares the job
+again, so it runs at each contact of the agent. **Preparation timeslot** and
+**Execution timeslot** limit the runs to the hours you choose, for example at night. This option
+was not run for this guide: try it on one computer first.
+
+![Task form](images/deploy/win-04-task-recurring.png)
 
 ### Let users install software themselves
 
@@ -281,6 +362,13 @@ package in the simplified interface of GLPI, and install it on their own compute
 
 ## 6. Request an inventory from GLPI
 
-GLPI can ask an agent for an inventory now, from the **Request inventory** button of a computer.
-The install commands already allow it, for this server only. Open port 62354/tcp on the computer
-to the GLPI server address shown in the commands.
+GLPI can ask an agent for an inventory now, from the **Request inventory** button of a computer,
+in the **Inventory information** part of its page. The agent then also runs its pending deploy
+jobs. **Agent status** shows whether GLPI reaches the agent.
+
+![Request inventory](images/deploy/win-06-request-inventory.png)
+
+The install commands allow it from the address set in the install window, the GLPI server name by
+default. The agent resolves a name again every minute. Behind a router or in a cloud, GLPI reaches
+the computer from its public address: give a name that resolves to it, an IP address, or a network
+such as 10.0.0.0/24. Open port 62354/tcp on the computer to that address.

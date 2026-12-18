@@ -145,9 +145,12 @@ export default {
         return {};
       }
       const pattern = this.versionPattern;
+      // Windows builds print "GLPI Agent (1.21)", with no package release after the version
+      const windowsPattern =
+        "\\(" + this.agentVersion.replace(/\./g, "\\.") + "[-)]";
       const windowsScript = [
-        `$v = & "$env:ProgramFiles\\GLPI-Agent\\perl\\bin\\glpi-agent.exe" --version | Out-String`,
-        `if ($v -match '\\${pattern}') { exit 0 }`,
+        `$v = & "$env:ProgramFiles\\GLPI-Agent\\glpi-agent.bat" --version | Out-String`,
+        `if ($v -match '${windowsPattern}') { exit 0 }`,
         `$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodePowerShell(
           this.powershellUpdate
         )}'`,
