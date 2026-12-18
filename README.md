@@ -34,8 +34,8 @@ login, with the Self-Service profile. Members of an optional domain group get Su
 - [Admin guide](docs/admin-guide.md): for the NS8 administrator. Install, settings, user domain,
   email, backup and restore, upgrade, troubleshooting.
 - [User guide](docs/user-guide.md): for the people who use GLPI. Log in, profiles, notifications.
-- [Agent guide](docs/agent-guide.md): for whoever links the computers. Turn on the inventory,
-  download GLPI Agent on Windows, Linux or macOS, and link it to GLPI.
+- [Agent guide](docs/agent-guide.md): for whoever links the computers. Enrollment keys, install
+  commands for Windows, Linux and macOS, and how to deploy an application with GLPI.
 - [Architecture](docs/architecture.md): containers, what the module writes into GLPI, backup,
   events and actions.
 
@@ -66,7 +66,10 @@ The first start installs the GLPI database, it takes about one minute. Open
 - No email without the cluster smarthost. GLPI then sends nothing.
 - The LDAP directory `ns8-<domain>` and the rule `NS8 administrators group` are rewritten at each
   configuration. A change made to them in GLPI is lost.
-- The module does not turn on the GLPI inventory. See the agent guide.
+- Agents enrolled before package deployment is turned on must be enrolled again to get deploy
+  jobs: GLPI 12 gives them only on the plugin URL.
+- The install commands use GLPI Agent 1.21. The 1.22 RPM misses its Perl dependencies
+  ([glpi-agent#1286](https://github.com/glpi-project/glpi-agent/issues/1286)).
 - A clone has no web route until you give it a new host name.
 
 ## Testing

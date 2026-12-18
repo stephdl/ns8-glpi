@@ -130,8 +130,16 @@ The host name of the pod is the GLPI host name, so the SMTP EHLO uses the FQDN.
 
 ## Inventory with GLPI Agent
 
-GLPI fills its asset list from GLPI Agent, installed on each computer. The module does not turn
-the inventory on. The steps, from GLPI to the agents, are in the [agent guide](agent-guide.md).
+GLPI fills its asset list from GLPI Agent, installed on each computer. The **Agents and
+inventory** section of the settings turns the inventory on, picks how agents authenticate, and
+turns package deployment on. **Managed in GLPI** leaves the GLPI settings untouched: instances
+installed before these settings start there. The **Agents** page creates the enrollment keys,
+gives the install commands and lists the agents. The details are in the
+[agent guide](agent-guide.md).
+
+Package deployment installs the GLPI Inventory plugin shipped with the module. Turning it off
+deactivates the plugin but keeps its packages and tasks. A plugin installed by hand from the
+marketplace is never replaced.
 
 ## Backup, restore, clone and move
 

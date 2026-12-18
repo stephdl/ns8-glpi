@@ -81,6 +81,9 @@ flowchart TD
     E --> F{"Admin group<br/>found?"}
     F -- no --> G["Remove the admin rule"]
     F -- yes --> H["Create the GLPI group,<br/>rule NS8 administrators group"]
+    D --> I["Inventory, then deploy plugin,<br/>both skipped when unmanaged"]
+    G --> I
+    H --> I
 ```
 
 The local accounts come before LDAP: an LDAP failure must not leave the default `glpi` password
@@ -116,6 +119,22 @@ The rule `NS8 administrators group`, with the UUID `ns8-ldap-admin-group`, match
 Super-Admin on the root entity, recursive, as default profile. The group is resolved before the
 rule changes: a bind failure keeps the current rule.
 
+### Inventory and deploy
+
+`INVENTORY`, `INVENTORY_AUTH` and `DEPLOY` hold the settings. A missing value means unmanaged,
+except on an instance with no host yet, a new install, which gets inventory enabled, enrollment
+keys and deploy disabled. Updated, restored and cloned instances therefore keep the inventory
+set by hand in GLPI.
+
+The inventory step writes only `enabled_inventory`, `auth_required` and, for basic
+authentication, a generated login and password, through `Config::setConfigurationValues`. GLPI's
+own `Conf::saveConf` is not used: it resets every inventory setting it is not given.
+
+The GLPI Inventory plugin archive is in the module image. `glpi-apply-config` extracts it to
+`/var/glpi/marketplace/glpiinventory` with a `.ns8-version` marker, and replaces it only when that
+marker shows another version. A plugin without the marker was installed by hand and is never
+touched. Disabling deploy deactivates the plugin, it never uninstalls it.
+
 ## Backup and restore
 
 Before the backup, `module-dump-state` dumps the `glpi` database to `state/glpi.sql`.
@@ -140,5 +159,9 @@ it gets a new host name. With `replace`, a move, it runs `configure-module` with
 | `create-module` | random database passwords |
 | `configure-module` | validates, sets the route, the environment, the password, binds the user domain, starts the services, applies the settings |
 | `get-configuration` | reads the settings, with the user domains and the smarthost state, never the password |
+| `get-enrollment` | server URL, certificate fingerprint, inventory and deploy state, enrollment keys without their secret |
+| `reveal-agent-credentials` | secret of one enrollment key, or the shared login. Named outside `get-*`, `list-*`, `show-*`, `read-*`, which the NS8 reader role may run |
+| `add-enrollment-key`, `remove-enrollment-key` | create or delete a GLPI OAuth client named `ns8-<name>`, with the inventory scope. Removing it revokes its tokens |
+| `list-agents` | the agents GLPI knows, with tag, version, address, last contact and tasks |
 | `clone-module`, `restore-module` | copy and restore |
 | `destroy-module` | releases the user domain |
