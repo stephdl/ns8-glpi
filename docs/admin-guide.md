@@ -21,10 +21,17 @@ node, each with its own host name.
 ## Pages of the module
 
 **Status** shows the services, the images and the volumes, with a button to open GLPI and one to
-restart the application.
+restart the application. Its **GLPI health** cards are described below.
 
-**Settings** holds the host name, Let's Encrypt, the default language, the password of the local
-`glpi` account, the user domain and the email sender.
+**Agents** lists the GLPI agents and gives the update commands.
+
+**Enrollment** creates the enrollment keys and gives the install commands.
+
+**Settings** has one card per topic: **Web access** (host name, Let's Encrypt), **General**
+(default language, email sender), **Local administrator** (password of the `glpi` account),
+**Domain users** (user domain, administrators group, daily synchronization) and **Agents**
+(inventory, agent authentication, package deployment). One **Save settings** button saves them
+all.
 
 **About** shows the GLPI version next to the module version.
 
@@ -52,7 +59,7 @@ password, only whether one is set.
 
 ### Fields
 
-Every field is required, except `admin_password`.
+Every field is required, except `admin_password`, `inventory`, `inventory_auth` and `deploy`.
 
 - `host`: host name of GLPI, with at least one dot. It must not be used by another route of
   Traefik. HTTP is always redirected to HTTPS.
@@ -70,6 +77,13 @@ Every field is required, except `admin_password`.
 - `admin_password`: password of the local `glpi` account. At least 8 characters, with a
   lowercase letter, an uppercase letter, a digit and a symbol. Required at the first
   configuration. Leave it out later to keep the current one.
+- `inventory`: GLPI inventory from GLPI Agent: `enabled`, `disabled` or `unmanaged`. `unmanaged`
+  leaves the GLPI settings as they are. Leave it out to keep the current value.
+- `inventory_auth`: how agents authenticate: `client_credentials` (enrollment keys),
+  `basic_auth` (one shared login) or `none`. Leave it out to keep the current value.
+- `deploy`: package deployment with the GLPI Inventory plugin: `enabled`, `disabled` or
+  `unmanaged`. `enabled` is refused when the inventory is off or agents do not authenticate.
+  Leave it out to keep the current value.
 
 Saving the settings restarts nothing, unless the host name changed: the pod then restarts, so the
 mail server sees the new name.
@@ -130,8 +144,8 @@ The host name of the pod is the GLPI host name, so the SMTP EHLO uses the FQDN.
 
 ## Inventory with GLPI Agent
 
-GLPI fills its asset list from GLPI Agent, installed on each computer. The **Agents and
-inventory** section of the settings turns the inventory on, picks how agents authenticate, and
+GLPI fills its asset list from GLPI Agent, installed on each computer. The **Agents**
+card of the settings turns the inventory on, picks how agents authenticate, and
 turns package deployment on. **Managed in GLPI** leaves the GLPI settings untouched: instances
 installed before these settings start there. The **Enrollment** page creates the enrollment
 keys and gives the install commands. The **Agents** page lists the agents and gives the update

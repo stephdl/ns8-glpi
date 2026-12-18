@@ -21,9 +21,9 @@ agent only when someone clicks **Request inventory** in GLPI, see the last secti
 
 ## 1. Settings in NethServer
 
-Open the **Settings** page of the instance, section **Agents and inventory**.
+Open the **Settings** page of the instance, card **Agents**.
 
-- **Inventory from GLPI Agent**: **Enabled** lets GLPI accept inventories. **Managed in GLPI**
+- **Inventory**: **Enabled** lets GLPI accept inventories. **Managed in GLPI**
   leaves the GLPI inventory settings as they are. Instances installed before this page exist start
   in that state, so an inventory set up by hand keeps working.
 - **Agent authentication**: **Enrollment keys** is the recommended method. Each key is a GLPI OAuth
@@ -31,6 +31,8 @@ Open the **Settings** page of the instance, section **Agents and inventory**.
   **Shared login** gives every agent the same user name and password. **No authentication** lets
   anyone who reaches the host name send fake computers.
 - **Package deployment**: installs and activates the GLPI Inventory plugin. See section 5.
+  **Enabled** cannot be picked while the inventory is disabled or agents do not authenticate:
+  the reason shows under the options.
 
 New instances start with the inventory enabled, enrollment keys, and deployment disabled.
 
@@ -39,7 +41,8 @@ New instances start with the inventory enabled, enrollment keys, and deployment 
 Open the **Enrollment** page of the instance.
 
 1. With enrollment keys, click **Add enrollment key** and give it a name, for example the
-   customer or the site. The install commands open.
+   customer or the site. The install commands open. With a shared login or no authentication,
+   click **Show install commands**.
 2. Set the **Agent tag**. It defaults to the key name. GLPI rules can use it to put the computer
    in the right entity.
 3. Copy the command of the operating system and run it on the computer:
@@ -91,8 +94,8 @@ the commands.
 ### Host name and certificate
 
 The agents keep the host name. Once GLPI knows an agent, the **Settings** page locks it.
-**Change the host name anyway** unlocks it for a real move, then every computer needs the new
-install command.
+**Change host name** asks for a confirmation, then unlocks it for a real move. Every computer then
+needs the new install command.
 
 Let's Encrypt can be turned on or off at any time. The agents check the certificate as usual, and
 also trust the fingerprint of the self-signed certificate of the node, pinned at install. A Let's
@@ -107,7 +110,14 @@ The install commands give the agent version of the module. When a new module rel
 the **Agents** list tags the older agents **Outdated**, and the Status page counts them. An agent
 never updates by itself: the installer sets local packages, outside any repository.
 
-Click **Update agents** on the **Agents** page. The window gives two sets of commands, one to run
+The list has two other tags. **Silent** marks an agent with no contact for 7 days. **No
+inventory** marks an agent that contacted GLPI but never sent a full inventory: GLPI creates the
+agent at its first contact and the computer only with an inventory, so this agent has no computer
+in **Assets > Computers**. Delete it in GLPI, in **Administration > Inventory > Agents**, if it is
+a leftover.
+
+Click **Update agents** on the **Agents** page. With outdated agents the button reads **Update 1
+agent** or **Update N agents**. The window gives two sets of commands, one to run
 by hand and one for GLPI deploy. They need no secret: the computer keeps its key, tag and settings.
 
 ![Update agents window](images/deploy/win-agent-update-modal.png)
