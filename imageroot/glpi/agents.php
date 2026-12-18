@@ -36,7 +36,7 @@ function epoch(string $column): Glpi\DBAL\QueryExpression
     return new Glpi\DBAL\QueryExpression('UNIX_TIMESTAMP(' . $DB->quoteName($column) . ')', $column . '_ts');
 }
 
-// Secrets only when asked: the reader role can run get-enrollment, not the credentials command
+// Secrets only right after they are made: get-enrollment, open to the reader role, never has them
 function list_keys(bool $with_secret = false): array
 {
     global $DB;
@@ -97,24 +97,39 @@ function cmd_get_enrollment(): array
     ];
 }
 
-function cmd_credentials(array $args): array
+// A secret is shown once, when it is made. Lost, it is replaced: agents with the old one stop working
+function cmd_regenerate(array $args): array
 {
     if (!empty($args['id'])) {
+        $client = find_key((int) $args['id']);
+        $redirect_uri = json_decode($client->fields['redirect_uri'] ?? '[]', true) ?: [];
+        // update() would otherwise reset the redirect URIs
+        if (!$client->update(['id' => $client->getID(), 'secret' => OAuthClient::getNewIDOrSecret(), 'redirect_uri' => $redirect_uri])) {
+            fail('cannot regenerate enrollment key ' . $client->getID());
+        }
+        // Tokens already given with the old secret stay valid up to one hour otherwise
+        $identifier = $client->fields['identifier'];
+        (new Glpi\OAuth\AccessTokenRepository())->revokeByClient($identifier);
+        (new Glpi\OAuth\RefreshTokenRepository())->revokeByClient($identifier);
         foreach (list_keys(true) as $key) {
-            if ($key['id'] === (int) $args['id']) {
-                return ['client_id' => $key['client_id'], 'client_secret' => $key['client_secret']];
+            if ($key['id'] === $client->getID()) {
+                return $key;
             }
         }
-        fail('enrollment key ' . (int) $args['id'] . ' not found');
+        fail('enrollment key ' . $client->getID() . ' not found after regeneration');
     }
-    $config = Config::getConfigurationValues('inventory', ['auth_required', 'basic_auth_login', 'basic_auth_password']);
+
+    $config = Config::getConfigurationValues('inventory', ['auth_required', 'basic_auth_login']);
     if (($config['auth_required'] ?? '') !== Glpi\Inventory\Conf::BASIC_AUTH) {
-        return [];
+        fail('agents do not use basic authentication');
     }
-    return [
-        'basic_auth_login'    => (string) $config['basic_auth_login'],
-        'basic_auth_password' => (new GLPIKey())->decrypt($config['basic_auth_password'] ?? ''),
-    ];
+    $login = (string) ($config['basic_auth_login'] ?: 'ns8-agent');
+    $password = bin2hex(random_bytes(24));
+    Config::setConfigurationValues('inventory', [
+        'basic_auth_login'    => $login,
+        'basic_auth_password' => (new GLPIKey())->encrypt($password),
+    ]);
+    return ['basic_auth_login' => $login, 'basic_auth_password' => $password];
 }
 
 function cmd_add_key(array $args): array
@@ -193,7 +208,7 @@ $result = null;
 \Session::callAsSystem(function () use ($args, &$result) {
     $result = match (getenv('NS8_COMMAND')) {
         'get-enrollment' => cmd_get_enrollment(),
-        'credentials'    => cmd_credentials($args),
+        'regenerate'     => cmd_regenerate($args),
         'add-key'        => cmd_add_key($args),
         'remove-key'     => cmd_remove_key($args),
         'list-agents'    => cmd_list_agents(),

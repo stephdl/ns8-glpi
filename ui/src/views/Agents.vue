@@ -490,8 +490,8 @@ export default {
         failed: fail,
       });
     },
-    showCommands(key) {
-      this.$refs.enrollment.show(this.enrollment, key);
+    showCommands(key, secret = null) {
+      this.$refs.enrollment.show(this.enrollment, key, secret);
     },
     showAddKeyModal() {
       this.newKeyName = "";
@@ -523,7 +523,8 @@ export default {
           // eslint-disable-next-line no-unused-vars
           const { client_secret, ...listed } = key;
           this.enrollment.keys.push(listed);
-          this.showCommands(key);
+          // The only time the secret shows without a regeneration
+          this.showCommands(listed, key);
         },
         validationFailed: (errors) => {
           this.loading.addKey = false;

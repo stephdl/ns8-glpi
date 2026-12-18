@@ -10,18 +10,37 @@
         : $t("agents.enrollment_title")
     }}</template>
     <template slot="content">
-      <cv-skeleton-text
-        v-if="loading.credentials"
-        :paragraph="true"
-        :line-count="5"
-      />
-      <NsInlineNotification
-        v-if="error.credentials"
-        kind="error"
-        :title="$t('action.reveal-agent-credentials')"
-        :description="error.credentials"
-        :showCloseButton="false"
-      />
+      <template v-if="enrollment && !secret">
+        <NsInlineNotification
+          v-if="!isConfirmingRegenerate"
+          kind="info"
+          :title="$t('agents.secret_hidden_title')"
+          :description="$t('agents.secret_hidden_description')"
+          :actionLabel="$t('agents.regenerate')"
+          @action="isConfirmingRegenerate = true"
+          :showCloseButton="false"
+          class="full-width"
+        />
+        <NsInlineNotification
+          v-else
+          kind="warning"
+          :title="$t('agents.regenerate_confirm_title')"
+          :description="$t('agents.regenerate_confirm_description')"
+          :actionLabel="$t('agents.regenerate_confirm')"
+          @action="regenerate"
+          :showCloseButton="false"
+          :loadingAction="loading.regenerate"
+          class="full-width"
+        />
+        <NsInlineNotification
+          v-if="error.regenerate"
+          kind="error"
+          :title="$t('action.regenerate-agent-credentials')"
+          :description="error.regenerate"
+          :showCloseButton="false"
+          class="full-width"
+        />
+      </template>
       <template v-if="enrollment && secret">
         <NsInlineNotification
           kind="warning"
@@ -154,11 +173,12 @@ export default {
       isShown: false,
       enrollment: null,
       key: null,
-      // Read when the modal opens: get-enrollment, open to the reader role, has no secret
+      // Only right after a creation or a regeneration: secrets are never read back
       secret: null,
+      isConfirmingRegenerate: false,
       tag: "",
-      loading: { credentials: false },
-      error: { credentials: "" },
+      loading: { regenerate: false },
+      error: { regenerate: "" },
       certificateMode: "pin",
       agentVersion: GLPI_AGENT_VERSION,
       osTabs: [
@@ -247,30 +267,38 @@ export default {
     },
   },
   methods: {
-    // A key just created comes with its secret, the others are read here
-    show(enrollment, key = null) {
+    // secret: the key with its secret, or the shared login, right after it was made
+    show(enrollment, key = null, secret = null) {
       this.enrollment = enrollment;
       this.key = key;
       this.tag = key ? key.name : "";
       this.certificateMode = enrollment.ssl_fingerprint ? "pin" : "skip";
-      this.secret = null;
-      this.error.credentials = "";
+      this.isConfirmingRegenerate = false;
+      this.error.regenerate = "";
+      // Agents without authentication need no secret
+      const needsSecret = ["client_credentials", "basic_auth"].includes(
+        enrollment.auth_required
+      );
+      this.secret = secret || (needsSecret ? null : {});
       this.isShown = true;
-      if (key && key.client_secret) {
-        this.secret = key;
-        return;
-      }
-      this.loading.credentials = true;
+    },
+    regenerate() {
+      this.loading.regenerate = true;
+      this.error.regenerate = "";
       const fail = (message) => {
-        this.error.credentials = message;
-        this.loading.credentials = false;
+        this.error.regenerate = message;
+        this.loading.regenerate = false;
       };
       this.runModuleTask({
-        action: "reveal-agent-credentials",
-        data: key ? { id: key.id } : {},
+        action: "regenerate-agent-credentials",
+        data: this.key ? { id: this.key.id } : {},
+        title: this.$t("agents.regenerate_task", {
+          name: this.key ? this.key.name : "",
+        }),
+        isNotificationHidden: false,
         completed: (output) => {
           this.secret = output;
-          this.loading.credentials = false;
+          this.loading.regenerate = false;
         },
         aborted: fail,
         failed: fail,

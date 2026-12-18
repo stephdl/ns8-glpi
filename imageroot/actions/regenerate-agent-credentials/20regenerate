@@ -13,4 +13,4 @@ import glpi_agents
 
 data = json.load(sys.stdin) or {}
 
-json.dump(glpi_agents.run("credentials", {"id": data.get("id", 0)}), fp=sys.stdout)
+json.dump(glpi_agents.run("regenerate", {"id": data.get("id", 0)}), fp=sys.stdout)
