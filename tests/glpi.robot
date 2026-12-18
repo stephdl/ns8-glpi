@@ -232,6 +232,7 @@ Check an enrollment key lets an agent in
     ${output} =    Inventory token    ${key}
     Should End With    ${output}    200
     ${token} =    Evaluate    json.loads($output.rsplit(" ", 1)[0])["access_token"]    modules=json
+    Set Suite Variable    ${token}
     ${output} =    Agent contact    -H 'Authorization: Bearer ${token}'
     Should End With    ${output}    200
     Should Contain    ${output}    "status":"ok"
@@ -245,6 +246,9 @@ Check an enrollment key lets an agent in
 Check a removed key is refused
     Run task    module/${module_id}/remove-enrollment-key    {"id":${key['id']}}
     ${output} =    Inventory token    ${key}
+    Should End With    ${output}    401
+    # A token given before the removal must stop at once, not when it expires
+    ${output} =    Agent contact    -H 'Authorization: Bearer ${token}'
     Should End With    ${output}    401
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
     Should Be Empty    ${enrollment['keys']}

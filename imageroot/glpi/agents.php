@@ -170,7 +170,10 @@ function cmd_add_key(array $args): array
 function cmd_remove_key(array $args): array
 {
     $client = find_key((int) ($args['id'] ?? 0));
-    // Purge also revokes the access tokens already given to the agents
+    // Revoked here as for a regeneration, not left to the purge: a token already given must stop now
+    $identifier = $client->fields['identifier'];
+    (new Glpi\OAuth\AccessTokenRepository())->revokeByClient($identifier);
+    (new Glpi\OAuth\RefreshTokenRepository())->revokeByClient($identifier);
     if (!$client->delete(['id' => $client->getID()], true)) {
         fail('cannot remove enrollment key ' . $client->getID());
     }
