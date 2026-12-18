@@ -401,6 +401,41 @@ function apply_deploy_config(): void
         fail('GLPI Inventory plugin is not active, state ' . $plugin->fields['state']);
     }
     logmsg('GLPI Inventory plugin ' . $plugin->fields['version'] . ' active');
+    grant_deploy_rights();
+}
+
+/**
+ * The plugin gives its rights to the profile of the user who installs it. Installed from the
+ * command line there is none, so nobody could manage packages and tasks: give them to
+ * Super-Admin, once. Rights an admin set later are left alone.
+ */
+function grant_deploy_rights(): void
+{
+    global $DB;
+
+    $profile = new Profile();
+    if (!$profile->getFromDBByCrit(['name' => 'Super-Admin'])) {
+        logmsg('WARNING: Super-Admin profile not found, GLPI Inventory rights not given');
+        return;
+    }
+    $given = $DB->request([
+        'SELECT' => [new Glpi\DBAL\QueryExpression('SUM(' . $DB->quoteName('rights') . ')', 'total')],
+        'FROM'   => ProfileRight::getTable(),
+        'WHERE'  => ['profiles_id' => $profile->getID(), 'name' => ['LIKE', 'plugin_glpiinventory_%']],
+    ])->current()['total'];
+    if ($given) {
+        return;
+    }
+    if (!class_exists(PluginGlpiinventoryProfile::class)) {
+        Plugin::load('glpiinventory', true);
+    }
+    // The same rights the plugin gives on a first install from the web interface
+    $rights = [];
+    foreach ((new PluginGlpiinventoryProfile())->getAllRights() as $right) {
+        $rights[$right['field']] = ALLSTANDARDRIGHT;
+    }
+    ProfileRight::updateProfileRights($profile->getID(), $rights);
+    logmsg('GLPI Inventory rights given to the Super-Admin profile');
 }
 
 \Session::callAsSystem(function () {

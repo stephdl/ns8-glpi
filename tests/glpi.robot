@@ -296,6 +296,9 @@ Check deploy installs the GLPI Inventory plugin
     Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"deploy":"enabled"}
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
     Should Be True    ${enrollment['deploy_plugin']['active']}
+    # Installed without a session, the plugin gives its rights to nobody: the module gives them to Super-Admin
+    ${rights} =    GLPI php    $p = new Profile(); $p->getFromDBByCrit(["name" => "Super-Admin"]); echo countElementsInTable("glpi_profilerights", ["profiles_id" => $p->getID(), "name" => "plugin_glpiinventory_package", "rights" => ["!=", 0]]);
+    Should Be Equal    ${rights}    1
     # Disabling keeps the plugin installed: uninstalling would drop the packages
     Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"deploy":"disabled"}
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
