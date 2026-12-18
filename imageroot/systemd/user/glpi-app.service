@@ -21,7 +21,6 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/glpi-app.pid \
     --volume %S/glpi/local_define.php:/var/www/glpi/config/local_define.php:ro,z \
     --volume %S/glpi/php-ns8.ini:/usr/local/etc/php/conf.d/zz-ns8.ini:ro,z \
     --env NS8_POD_HOSTNAME=${TRAEFIK_HOST} \
-    --env NS8_AGENT_REMOTE_TRIGGER=${AGENT_REMOTE_TRIGGER} \
     --env-file=%S/state/secrets/glpi.env \
     --env GLPI_DB_HOST=127.0.0.1 \
     --env GLPI_DB_PORT=3306 \

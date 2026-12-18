@@ -23,5 +23,3 @@ agent.set_env("GLPI_LANGUAGE", data["language"])
 for field, evar in (("inventory", "INVENTORY"), ("inventory_auth", "INVENTORY_AUTH"), ("deploy", "DEPLOY")):
     if field in data:
         agent.set_env(evar, data[field])
-if "agent_remote_trigger" in data:
-    agent.set_env("AGENT_REMOTE_TRIGGER", data["agent_remote_trigger"])

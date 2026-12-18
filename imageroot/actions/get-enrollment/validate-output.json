@@ -8,7 +8,6 @@
             "lets_encrypt": true,
             "inventory": "enabled",
             "deploy": "disabled",
-            "agent_remote_trigger": false,
             "server_address": "192.168.1.10",
             "inventory_enabled": true,
             "auth_required": "client_credentials",
@@ -37,7 +36,6 @@
         "lets_encrypt",
         "inventory",
         "deploy",
-        "agent_remote_trigger",
         "server_address",
         "inventory_enabled",
         "auth_required",
@@ -59,9 +57,6 @@
         },
         "deploy": {
             "type": "string"
-        },
-        "agent_remote_trigger": {
-            "type": "boolean"
         },
         "server_address": {
             "type": "string"

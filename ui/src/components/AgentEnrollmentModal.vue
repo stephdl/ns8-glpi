@@ -197,10 +197,8 @@ export default {
           settings.push(["no-ssl-check", "1"]);
         }
       }
-      if (
-        this.enrollment.agent_remote_trigger &&
-        this.enrollment.server_address
-      ) {
+      // Lets GLPI ask the agent for an inventory now, from this server only
+      if (this.enrollment.server_address) {
         settings.push(["httpd-trust", this.enrollment.server_address]);
       }
       return settings;

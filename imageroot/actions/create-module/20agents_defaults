@@ -11,4 +11,3 @@ import agent
 agent.set_env("INVENTORY", "enabled")
 agent.set_env("INVENTORY_AUTH", "client_credentials")
 agent.set_env("DEPLOY", "disabled")
-agent.set_env("AGENT_REMOTE_TRIGGER", False)

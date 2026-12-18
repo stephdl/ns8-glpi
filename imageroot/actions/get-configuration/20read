@@ -29,7 +29,6 @@ config = {
     "inventory": os.getenv("INVENTORY", "unmanaged"),
     "inventory_auth": os.getenv("INVENTORY_AUTH", "client_credentials"),
     "deploy": os.getenv("DEPLOY", "unmanaged"),
-    "agent_remote_trigger": os.getenv("AGENT_REMOTE_TRIGGER") == "True",
     "user_domains_list": sorted(Ldapproxy().get_domains_list()),
     "smarthost": {
         "enabled": smarthost["enabled"] and smarthost["host"] != "",

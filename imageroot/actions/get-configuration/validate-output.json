@@ -24,8 +24,7 @@
             },
             "inventory": "enabled",
             "inventory_auth": "client_credentials",
-            "deploy": "disabled",
-            "agent_remote_trigger": false
+            "deploy": "disabled"
         }
     ],
     "type": "object",
@@ -43,8 +42,7 @@
         "smarthost",
         "inventory",
         "inventory_auth",
-        "deploy",
-        "agent_remote_trigger"
+        "deploy"
     ],
     "properties": {
         "host": {
@@ -120,9 +118,6 @@
                 "enabled",
                 "disabled"
             ]
-        },
-        "agent_remote_trigger": {
-            "type": "boolean"
         }
     }
 }

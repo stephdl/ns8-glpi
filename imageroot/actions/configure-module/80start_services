@@ -10,9 +10,9 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-# The container environment applies only at start: pod hostname (SMTP EHLO name), agent remote trigger
-running=$(podman inspect glpi-app --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -E '^NS8_(POD_HOSTNAME|AGENT_REMOTE_TRIGGER)=' | sort | tr '\n' ' ' || :)
-wanted="NS8_AGENT_REMOTE_TRIGGER=${AGENT_REMOTE_TRIGGER} NS8_POD_HOSTNAME=${TRAEFIK_HOST} "
+# The pod hostname (SMTP EHLO name) applies only at start
+running=$(podman inspect glpi-app --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -E '^NS8_POD_HOSTNAME=' | sort | tr '\n' ' ' || :)
+wanted="NS8_POD_HOSTNAME=${TRAEFIK_HOST} "
 if [[ -n "${running}" && "${running}" != "${wanted}" ]]; then
     systemctl --user stop glpi.service
 fi

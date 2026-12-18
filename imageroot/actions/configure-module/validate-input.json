@@ -15,8 +15,7 @@
             "admin_password": "Nethesis,1234",
             "inventory": "enabled",
             "inventory_auth": "client_credentials",
-            "deploy": "enabled",
-            "agent_remote_trigger": false
+            "deploy": "enabled"
         },
         {
             "host": "glpi.domain.org",
@@ -120,10 +119,6 @@
                 "disabled"
             ],
             "description": "Package deployment with the GLPI Inventory plugin. 'disabled' deactivates the plugin but keeps its data. Omit to keep the current value."
-        },
-        "agent_remote_trigger": {
-            "type": "boolean",
-            "description": "Let GLPI contact agents on private networks, for example to force an inventory. Omit to keep the current value."
         }
     }
 }

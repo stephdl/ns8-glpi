@@ -108,9 +108,7 @@
     "deploy_enabled_title": "Agents run commands as administrator",
     "deploy_enabled_description": "The GLPI Inventory plugin lets GLPI install and remove software on every agent with deployment. Give the deployment rights only to trusted GLPI users. Agents get deploy jobs only from the plugin URL: agents installed before must have their server changed to the one shown on the Agents page. Disabling it later keeps the packages and tasks.",
     "deploy_requires_inventory": "Enable the inventory to use package deployment",
-    "deploy_requires_authentication": "Package deployment needs agent authentication",
-    "agent_remote_trigger": "Let GLPI contact agents",
-    "agent_remote_trigger_tooltip": "GLPI can then reach agents on private networks, for example to force an inventory. Agents must accept connections from this server on port 62354."
+    "deploy_requires_authentication": "Package deployment needs agent authentication"
   },
   "about": {
     "title": "About"
@@ -210,7 +208,7 @@
     "hint_macos": "Run in Terminal as an administrator.",
     "copy": "Copy",
     "copied": "Copied",
-    "details_intro": "To configure an agent by hand",
+    "details_intro": "To configure an agent by hand. The agent also listens on port 62354 for this server only: open that port on the computer to request an inventory from GLPI.",
     "server_url": "Server",
     "client_id": "OAuth client ID",
     "client_secret": "OAuth client secret",

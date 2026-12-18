@@ -30,6 +30,5 @@ for evar in [
 agent.set_env("INVENTORY", original_environment.get("INVENTORY", "unmanaged"))
 agent.set_env("INVENTORY_AUTH", original_environment.get("INVENTORY_AUTH", "client_credentials"))
 agent.set_env("DEPLOY", original_environment.get("DEPLOY", "unmanaged"))
-agent.set_env("AGENT_REMOTE_TRIGGER", original_environment.get("AGENT_REMOTE_TRIGGER", "False"))
 
 agent.dump_env()

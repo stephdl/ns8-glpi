@@ -47,7 +47,6 @@ result.update({
     "lets_encrypt": route.get("lets_encrypt", False),
     "inventory": os.getenv("INVENTORY", "unmanaged"),
     "deploy": os.getenv("DEPLOY", "unmanaged"),
-    "agent_remote_trigger": os.getenv("AGENT_REMOTE_TRIGGER") == "True",
     "server_address": server_address(),
     "ssl_fingerprint": certificate_fingerprint(os.environ.get("TRAEFIK_HOST", "")),
 })

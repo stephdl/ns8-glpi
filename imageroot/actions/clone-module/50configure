@@ -37,6 +37,5 @@ configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='conf
     "inventory": os.environ.get("INVENTORY", "unmanaged"),
     "inventory_auth": os.environ.get("INVENTORY_AUTH", "client_credentials"),
     "deploy": os.environ.get("DEPLOY", "unmanaged"),
-    "agent_remote_trigger": os.environ.get("AGENT_REMOTE_TRIGGER") == "True",
 })
 agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")

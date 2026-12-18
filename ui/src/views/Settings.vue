@@ -360,23 +360,6 @@
               :showCloseButton="false"
               class="maxwidth"
             />
-            <NsToggle
-              value="agentRemoteTrigger"
-              :label="$t('settings.agent_remote_trigger')"
-              v-model="isAgentRemoteTriggerEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                {{ $t("settings.agent_remote_trigger_tooltip") }}
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
 
             <NsInlineNotification
               v-if="error.configureModule"
@@ -490,7 +473,6 @@ export default {
       inventory: "unmanaged",
       inventoryAuth: "client_credentials",
       deploy: "unmanaged",
-      isAgentRemoteTriggerEnabled: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -714,7 +696,6 @@ export default {
       this.inventory = config.inventory;
       this.inventoryAuth = config.inventory_auth;
       this.deploy = config.deploy;
-      this.isAgentRemoteTriggerEnabled = config.agent_remote_trigger;
       this.isChangePassword = false;
       this.adminPassword = "";
 
@@ -872,7 +853,6 @@ export default {
         inventory: this.inventory,
         inventory_auth: this.inventoryAuth,
         deploy: this.deploy,
-        agent_remote_trigger: this.isAgentRemoteTriggerEnabled,
       };
       if (this.isPasswordActive) {
         data.admin_password = this.adminPassword;
