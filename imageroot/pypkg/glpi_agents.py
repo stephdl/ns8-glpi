@@ -10,9 +10,13 @@ import subprocess
 import agent
 
 
+def is_running():
+    return subprocess.run(["systemctl", "--user", "-q", "is-active", "glpi-app.service"]).returncode == 0
+
+
 def run(command, args=None):
     """Run a command of glpi/agents.php inside the GLPI container and return its JSON result."""
-    if subprocess.run(["systemctl", "--user", "-q", "is-active", "glpi-app.service"]).returncode != 0:
+    if not is_running():
         print(agent.SD_ERR + "glpi-app.service is not running", file=sys.stderr)
         sys.exit(1)
     with open(os.path.join(os.environ["AGENT_INSTALL_DIR"], "glpi", "agents.php"), "rb") as script:
