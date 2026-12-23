@@ -1,0 +1,57 @@
+name: "Check code"
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: "Shell, PHP and Python syntax"
+    # Pinned because ubuntu-latest moves: 26.04 has PHP 8.5 like the GLPI image
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      # Python 3.11 is the version ns8-core installs on Rocky Linux, the runner default is newer
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Show the tool versions
+        run: |
+          php --version
+          shellcheck --version
+      - run: tests/check-syntax.sh
+
+  ui:
+    name: "UI lint"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The versions come from build-images.sh, so Renovate keeps one pin only
+      - name: Read the Node and corepack versions
+        id: versions
+        run: |
+          node_version=$(sed -n 's|.*library/node:\([0-9][0-9.]*\).*|\1|p' build-images.sh | head -n 1)
+          corepack_version=$(sed -n 's|^corepack_version=\([0-9][0-9.]*\).*|\1|p' build-images.sh | head -n 1)
+          if [ -z "${node_version}" ] || [ -z "${corepack_version}" ]; then
+            echo "Cannot read the Node or corepack version from build-images.sh"
+            exit 1
+          fi
+          echo "node=${node_version}" >> "${GITHUB_OUTPUT}"
+          echo "corepack=${corepack_version}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+      - run: npm install -g corepack@${{ steps.versions.outputs.corepack }} && corepack enable
+      - name: Install the dependencies
+        working-directory: ui
+        run: yarn install --immutable
+      - name: Lint without fixing
+        working-directory: ui
+        run: yarn lint --no-fix
+      # The lint rewrites files by default: prove that it changed nothing
+      - run: git diff --exit-code
