@@ -66,6 +66,18 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*(?:version=|\\[string\\]\\$Version = \")(?<currentValue>[0-9][^\"\\s]*)"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "SHA-256 lines of the GLPI Agent installers in the enrollment scripts: version and hash change together",
+      "fileMatch": [
+        "^scripts/enroll\\.(sh|ps1)$"
+      ],
+      "matchStrings": [
+        "(?<currentDigest>[0-9a-f]{64})  (?:glpi-agent|GLPI-Agent)-(?<currentValue>[0-9][0-9.]*)[-_][^\\s]+"
+      ],
+      "datasourceTemplate": "github-release-attachments",
+      "packageNameTemplate": "glpi-project/glpi-agent"
     }
   ]
 }

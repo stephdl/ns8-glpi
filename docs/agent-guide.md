@@ -58,10 +58,20 @@ first inventory. It ends with `GLPI Agent 1.21 is linked to ...`, or with the re
 failure: refused credentials, changed certificate, inventory disabled. A few seconds later the
 computer shows on the **Agents** page, and in **Assets > Computers** of GLPI.
 
+The script checks the SHA-256 of the installer before it runs it. For the agent version of the
+module, the checksums are written in the script itself, and the output says
+`verified with this script`. Another version, given with `--version` or `-Version`, uses the
+list `glpi-agent-<version>.sha256` published with its release, and the output says
+`verified with the list published with the release`. This second check is weaker: the list comes
+from the same place as the installer, so it catches a broken download, not a replaced release.
+A wrong checksum, or no checksum found, stops the script before the agent is installed.
+
 Run the same command again to change the settings of a computer, for example after a secret
 regeneration: an agent already installed is only reconfigured. The computer must reach
 `raw.githubusercontent.com` and `github.com`. On a closed network, download the script and the
-agent installer first.
+agent installer first. The scripts do not read a local installer or list: check the installer by
+hand against `glpi-agent-<version>.sha256` of its release, with `sha256sum <file>` on Linux,
+`shasum -a 256 <file>` on macOS, or `Get-FileHash -Algorithm SHA256 <file>` in PowerShell.
 
 The commands contain the key secret. Anyone who has it can send computers to GLPI. Give them only
 to the people who install the agents.
@@ -128,6 +138,9 @@ Run the command of **One computer** as for the install: in PowerShell as adminis
 Windows, as root on Linux, in Terminal on macOS. It ends with
 `GLPI Agent updated from 1.21 to 1.23`. On a computer already up to date it prints
 `GLPI Agent 1.21 is already installed` and stops.
+
+An update checks the installer in the same way as an install, before it runs it. See
+[Enroll a computer](#2-enroll-a-computer).
 
 ### With GLPI deploy, on every computer
 

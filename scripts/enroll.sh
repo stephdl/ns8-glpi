@@ -43,6 +43,14 @@ fail() {
     exit 1
 }
 
+# SHA-256 of the default version, in the format of the list published with each release. The file
+# name holds the version, so a line never applies to another version.
+checksums="
+bde7235d77ca54766903ba4eda4a637e17e05e5ed489019c69e9b33bbef69395  glpi-agent-1.21-linux-installer.pl
+8bc6e200fd100f2f818d9b0028c94b7a624c497a33547789c4bd2aeea8a0d69a  GLPI-Agent-1.21_arm64.pkg
+58ec0511da542e582cf62d31f783629a0e748f0e83520c41a1024d3c026bcf70  GLPI-Agent-1.21_x86_64.pkg
+"
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --server) server="$2"; shift 2 ;;
@@ -97,6 +105,31 @@ releases="https://github.com/glpi-project/glpi-agent/releases/download/$version"
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 
+# Stops before an installer runs when its SHA-256 is unknown or different. Another version than the
+# default one uses the list published with its release: a weaker check, because the list comes
+# from the same place as the installer.
+check_download() {
+    file="$1"
+    expected=$(echo "$checksums" | awk -v name="$file" '$2 == name { print $1; exit }')
+    source="this script"
+    if [ -z "$expected" ]; then
+        list="glpi-agent-$version.sha256"
+        source="the list published with the release"
+        if curl -fsSL --retry 3 -o "$workdir/$list" "$releases/$list"; then
+            expected=$(awk -v name="$file" '$2 == name { print $1; exit }' "$workdir/$list")
+        fi
+        [ -n "$expected" ] || fail "no checksum found for $file, it was not installed"
+    fi
+    # macOS has shasum, and sha256sum only in its latest versions
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum "$workdir/$file" | cut -d " " -f 1)
+    else
+        actual=$(shasum -a 256 "$workdir/$file" | cut -d " " -f 1)
+    fi
+    [ "$actual" = "$expected" ] || fail "wrong checksum for $file, it was not installed"
+    echo "Checksum of $file verified with $source"
+}
+
 case "$(uname -s)" in
     Linux)
         # Minimal installs such as Rocky Linux have no Perl, the installer is a Perl script
@@ -111,6 +144,7 @@ case "$(uname -s)" in
         fi
         installer="glpi-agent-$version-linux-installer.pl"
         curl -fsSL -o "$workdir/$installer" "$releases/$installer" || fail "cannot download $installer"
+        check_download "$installer"
         type=""
         # Deploy and collect tasks are not installed by default since agent 1.8.
         # An update keeps the tasks already installed: the installer selects them by itself
@@ -123,6 +157,7 @@ case "$(uname -s)" in
         pkg="GLPI-Agent-${version}_$(uname -m).pkg"
         if [ "$current" != "$version" ]; then
             curl -fsSL -o "$workdir/$pkg" "$releases/$pkg" || fail "cannot download $pkg"
+            check_download "$pkg"
             installer -pkg "$workdir/$pkg" -target / >/dev/null || fail "the agent package failed to install"
         fi
         ;;

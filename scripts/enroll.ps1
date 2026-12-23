@@ -29,6 +29,12 @@ param(
     [string]$Version = "1.21"
 )
 
+# SHA-256 of the default version, in the format of the list published with each release. The file
+# name holds the version, so a line never applies to another version.
+$checksums = @"
+152bd777abc5a6d0e8a1f163af25c6b8c166f47895d115076b480863a5f0de6c  GLPI-Agent-1.21-x64.msi
+"@
+
 $ErrorActionPreference = "Stop"
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -58,6 +64,15 @@ $agentDir = "$env:ProgramFiles\GLPI-Agent"
 $agent = "$agentDir\glpi-agent.bat"
 $key = "HKLM:\SOFTWARE\GLPI-Agent"
 
+# The hash of a file in "<sha256>  <file name>" lines, nothing when the file is not there
+function Find-Checksum([string]$Text, [string]$Name) {
+    foreach ($line in $Text -split "`r?`n") {
+        $fields = $line.Trim() -split "\s+"
+        if ($fields.Count -eq 2 -and $fields[1] -ceq $Name) { return $fields[0] }
+    }
+    return ""
+}
+
 # "GLPI Agent (1.21-1)" gives 1.21, nothing when the agent is missing
 function Get-AgentVersion {
     if (-not (Test-Path $agent)) { return "" }
@@ -84,15 +99,51 @@ if ($current -ne $Version -or ($Deploy -and -not $hasDeploy)) {
         $item = Get-Item $key
         foreach ($name in $item.GetValueNames()) { $saved[$name] = $item.GetValue($name) }
     }
-    $msi = Join-Path $env:TEMP "GLPI-Agent-$Version-x64.msi"
-    Invoke-WebRequest -UseBasicParsing -OutFile $msi `
-        -Uri "https://github.com/glpi-project/glpi-agent/releases/download/$Version/GLPI-Agent-$Version-x64.msi"
-    # Start-Process joins an argument array without quotes: one string keeps paths with spaces whole
-    $arguments = "/i `"$msi`" /quiet /norestart"
-    # Deploy and collect tasks are not installed by default since agent 1.8: an update keeps them
-    if ($Deploy -or $hasDeploy) { $arguments += " ADDLOCAL=feat_DEPLOY,feat_COLLECT" }
-    $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
-    Remove-Item $msi -ErrorAction SilentlyContinue
+    $releases = "https://github.com/glpi-project/glpi-agent/releases/download/$Version"
+    $msiName = "GLPI-Agent-$Version-x64.msi"
+    # Private folder, so the installer cannot change between its check and its run. Standard users
+    # cannot write in Program Files, and New-Item fails if the folder already exists
+    $dir = New-Item -ItemType Directory -Path (Join-Path $env:ProgramFiles "glpi-agent-$([IO.Path]::GetRandomFileName())")
+    try {
+        $acl = New-Object Security.AccessControl.DirectorySecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($sid in @("S-1-5-32-544", "S-1-5-18")) {
+            $who = New-Object Security.Principal.SecurityIdentifier($sid)
+            $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($who, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")))
+        }
+        Set-Acl -Path $dir.FullName -AclObject $acl
+        $msi = Join-Path $dir.FullName $msiName
+        Invoke-WebRequest -UseBasicParsing -OutFile $msi -Uri "$releases/$msiName"
+        # Another version than the default one uses the list published with its release: a weaker
+        # check, because the list comes from the same place as the installer
+        $expected = Find-Checksum $checksums $msiName
+        $source = "this script"
+        $reason = ""
+        if (-not $expected) {
+            $source = "the list published with the release"
+            $list = Join-Path $dir.FullName "glpi-agent-$Version.sha256"
+            # GitHub serves the list as binary data: saved to a file, it reads back as text
+            try {
+                Invoke-WebRequest -UseBasicParsing -OutFile $list -Uri "$releases/glpi-agent-$Version.sha256"
+                $expected = Find-Checksum (Get-Content -Raw $list) $msiName
+            } catch {
+                $reason = ", the list download failed: $($_.Exception.Message)"
+            }
+        }
+        if (-not $expected) { throw "no checksum found for $msiName, it was not installed$reason" }
+        # Get-FileHash gives upper case, -ne ignores the case
+        if ((Get-FileHash -Algorithm SHA256 -Path $msi).Hash -ne $expected) {
+            throw "wrong checksum for $msiName, it was not installed"
+        }
+        Write-Host "Checksum of $msiName verified with $source"
+        # Start-Process joins an argument array without quotes: one string keeps paths with spaces whole
+        $arguments = "/i `"$msi`" /quiet /norestart"
+        # Deploy and collect tasks are not installed by default since agent 1.8: an update keeps them
+        if ($Deploy -or $hasDeploy) { $arguments += " ADDLOCAL=feat_DEPLOY,feat_COLLECT" }
+        $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
+    } finally {
+        Remove-Item -Recurse -Force -Path $dir.FullName -ErrorAction SilentlyContinue
+    }
     # 3010: installed, a restart is needed to finish
     if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
         throw "the GLPI Agent installer failed with exit code $($process.ExitCode)"
