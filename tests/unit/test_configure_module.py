@@ -13,6 +13,47 @@ STRONG = "Str0ng!pass"
 MINIMUM = "Str0ng!a"
 
 
+HOST = "glpi.example.org"
+
+
+def host_step(host, env=None, route=None, route_in_use=False):
+    return run_step("configure-module", "01Hostname_validation", {"host": host}, env, route=route,
+                    route_in_use=route_in_use)
+
+
+class HostnameValidationTest(unittest.TestCase):
+    def assert_refused(self, result):
+        self.assertEqual(result.code, 2)
+        self.assertEqual(result.output, [{"field": "host", "parameter": "host", "value": HOST,
+                                          "error": "domain_already_used_in_traefik"}])
+        self.assertIn(("set_status", "validation-failed"), result.calls)
+
+    def assert_accepted(self, result):
+        self.assertEqual(result.code, 0)
+        self.assertNotIn(("set_status", "validation-failed"), result.calls)
+
+    def test_free_host_is_accepted(self):
+        self.assert_accepted(host_step(HOST))
+
+    def test_host_already_owned_is_accepted(self):
+        # Its own route answers for the host, so Traefik says it is in use
+        result = host_step(HOST, {"TRAEFIK_HOST": HOST}, route={"host": HOST}, route_in_use=True)
+        self.assert_accepted(result)
+
+    def test_host_of_another_application_is_refused_on_first_setup(self):
+        self.assert_refused(host_step(HOST, route_in_use=True))
+
+    def test_host_of_another_application_is_refused_when_another_host_is_saved(self):
+        result = host_step(HOST, {"TRAEFIK_HOST": "old.example.org"}, route={"host": "old.example.org"},
+                           route_in_use=True)
+        self.assert_refused(result)
+
+    def test_restored_instance_keeps_the_host_of_its_source(self):
+        # The source still has its route, the restored instance has none yet
+        result = host_step(HOST, {"TRAEFIK_HOST": HOST}, route_in_use=True)
+        self.assert_accepted(result)
+
+
 def password_step(stdin, env=None, files=None):
     return run_step("configure-module", "02admin_password_validation", stdin, env, files)
 

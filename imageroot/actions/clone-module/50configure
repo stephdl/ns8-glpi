@@ -26,9 +26,10 @@ if not request.get("replace"):
     print(agent.SD_WARNING + "Cloned instance has no web route, set a new host name in Settings", file=sys.stderr)
     sys.exit(0)
 
+# Let's Encrypt stays off: the DNS may not point to this node yet, and a refused certificate fails the move
 configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='configure-module', data={
     "host": os.environ["TRAEFIK_HOST"],
-    "lets_encrypt": os.environ["TRAEFIK_LETS_ENCRYPT"] == "True",
+    "lets_encrypt": False,
     "user_domain": user_domain,
     "admin_group": admin_group,
     "ldap_sync": os.environ["LDAP_SYNC"] == "True",

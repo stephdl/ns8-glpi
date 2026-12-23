@@ -1,0 +1,182 @@
+*** Settings ***
+Library    SSHLibrary
+Library    Collections
+Resource    glpi.resource
+
+*** Variables ***
+${COPY_HOST}         glpi-copy.ns8-ci.test
+${MAIL_FROM}         glpi-ci@ns8-ci.test
+${restored}          ${FALSE}
+${copy_id}           ${EMPTY}
+${backup_key}        ${None}
+${repository_created}    ${FALSE}
+@{backup_ids}
+
+*** Keywords ***
+Back up the instance
+    [Arguments]    ${id}
+    # A restore gives the instance a new id, so each backup names the current one.
+    # run-backup skips a disabled backup, so enable it on a far schedule.
+    ${uuid} =    Execute Command    runagent -m ${id} printenv MODULE_UUID
+    ${bid} =    Run task    cluster/add-backup
+    ...    {"name":"glpi-test","instances":["${id}"],"repository":"${repository}","schedule":"*-12-31 03:17:00","retention":5,"enabled":true}
+    Append To List    ${backup_ids}    ${bid}
+    ${before} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"glpi/${uuid}"}    rc_expected=${None}
+    Run task    cluster/run-backup    {"id":${bid}}
+    ${snapshots} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"glpi/${uuid}"}
+    ${latest} =    Evaluate    max($snapshots, key=lambda s: s['timestamp'])
+    ${known} =    Evaluate    [s['id'] for s in $before] if isinstance($before, list) else []
+    Should Not Contain    ${known}    ${latest}[id]    the backup made no new snapshot
+    RETURN    ${latest}[id]
+
+Restore the snapshot
+    [Arguments]    ${snapshot}    ${replace}
+    ${out} =    Run task    cluster/restore-module
+    ...    {"repository":"${repository}","path":"glpi/${module_uuid}","snapshot":"${snapshot}","node":1,"replace":${replace}}
+    RETURN    ${out}[module_id]    ${out}[module_uuid]
+
+The restore in place has run
+    # Without it the checks below would pass against the old instance
+    Should Be True    ${restored}    the restore in place did not complete
+
+The copy exists
+    Should Not Be Empty    ${copy_id}    the restore next to the source did not complete
+
+*** Test Cases ***
+Prepare the data to restore
+    # A setting that is not a default shows the settings came back.
+    # The instance left by the agent tests is unmanaged: the key needs the inventory on.
+    Run task    module/${module_id}/configure-module
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"user_domain":"","admin_group":"","ldap_sync":false,"mail_from":"${MAIL_FROM}","language":"en_GB","inventory":"enabled","inventory_auth":"client_credentials"}
+    ${key} =    Run task    module/${module_id}/add-enrollment-key    {"name":"ci-backup"}
+    Set Suite Variable    ${backup_key}    ${key}
+    ${output} =    Inventory token    ${key}
+    Should End With    ${output}    200
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    Should Be Equal    ${config['mail_from']}    ${MAIL_FROM}
+    Set Suite Variable    ${config_before_backup}    ${config}
+    ${uuid} =    Execute Command    runagent -m ${module_id} printenv MODULE_UUID
+    Should Not Be Empty    ${uuid}
+    Set Suite Variable    ${module_uuid}    ${uuid}
+
+Use the node local backup repository
+    # A repository URL must be unique: reuse the node's one if it exists.
+    ${ip} =    Execute Command    redis-cli hget node/1/vpn ip_address
+    ${url} =    Set Variable    webdav:http://${ip.strip()}:4694
+    ${repos} =    Run task    cluster/list-backup-repositories    {}
+    ${found} =    Evaluate    [r['id'] for r in $repos['repositories'] if r['url'] == $url]
+    IF    ${found}
+        Set Suite Variable    ${repository}    ${found}[0]
+    ELSE
+        ${out} =    Run task    cluster/add-backup-repository
+        ...    {"provider":"cluster","name":"glpi-test","url":"${url}","password":"","parameters":{}}
+        Set Suite Variable    ${repository}    ${out}[id]
+        Set Suite Variable    ${repository_created}    ${TRUE}
+    END
+
+Back up the configured instance
+    ${snapshot} =    Back up the instance    ${module_id}
+    Set Suite Variable    ${snapshot}
+
+Restore the backup in place
+    ${old_id} =    Set Variable    ${module_id}
+    ${new_id}    ${new_uuid} =    Restore the snapshot    ${snapshot}    true
+    Should Be Equal    ${new_uuid}    ${module_uuid}
+    Should Not Be Equal    ${new_id}    ${old_id}
+    # At once, so a failure below never leaves the next suites on a removed instance
+    Set Global Variable    ${module_id}    ${new_id}
+    ${rc} =    Execute Command    runagent -m ${old_id} true
+    ...    return_rc=True    return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0    ${old_id} must be gone after a restore in place
+    # The host name gives 502 for a few seconds while Traefik loads the new route
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+    Set Suite Variable    ${restored}    ${TRUE}
+
+Check the restored instance has its data
+    [Setup]    The restore in place has run
+    ${data} =    Saved data    ${pcid}    ${tid}
+    Should Be Equal    ${data}    ${data_before}
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app cat /var/glpi/files/ci-update.txt
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal    ${output}    saved-by-the-ci
+
+Check the restored instance has its settings
+    [Setup]    The restore in place has run
+    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    Should Be Equal    ${config}    ${config_before_backup}
+    Should Not Be True    ${config['lets_encrypt']}
+
+Check the glpi password works after the restore
+    [Setup]    The restore in place has run
+    ${page} =    Log in to GLPI    glpi    ${GLPI_PASSWORD}
+    Should Contain    ${page}    ti-logout
+
+Check an enrollment key works after the restore
+    [Setup]    The restore in place has run
+    # The secret is encrypted in the database: only the restored GLPI key files can read it
+    ${output} =    Inventory token    ${backup_key}
+    Should End With    ${output}    200
+
+Restore the backup next to its source
+    ${new_id}    ${new_uuid} =    Restore the snapshot    ${snapshot}    false
+    Should Not Be Equal    ${new_id}    ${module_id}
+    Should Not Be Equal    ${new_uuid}    ${module_uuid}
+    Set Suite Variable    ${copy_id}    ${new_id}
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active glpi.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0    the source must keep running
+    ${config} =    Run task    module/${copy_id}/get-configuration    {}
+    Should Be Equal    ${config['host']}    ${TEST_HOST}
+    Should Be True    ${config['route_configured']}
+    Should Not Be True    ${config['lets_encrypt']}
+
+Check the copy has its data
+    [Setup]    The copy exists
+    # Two routes share the host name here: reach the copy through its container only
+    Wait Until Keyword Succeeds    30 times    10 seconds    Saved data    ${pcid}    ${tid}    ${copy_id}
+    ${data} =    Saved data    ${pcid}    ${tid}    ${copy_id}
+    Should Be Equal    ${data}    ${data_before}
+    ${output}  ${rc} =    Execute Command    runagent -m ${copy_id} podman exec glpi-app cat /var/glpi/files/ci-update.txt
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal    ${output}    saved-by-the-ci
+
+Give the copy a new host name
+    [Setup]    The copy exists
+    Run task    module/${copy_id}/configure-module
+    ...    {"host":"${COPY_HOST}","lets_encrypt":false,"user_domain":"","admin_group":"","ldap_sync":false,"mail_from":"${MAIL_FROM}","language":"en_GB"}
+    ${config} =    Run task    module/${copy_id}/get-configuration    {}
+    Should Be Equal    ${config['host']}    ${COPY_HOST}
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers    ${COPY_HOST}
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+
+Check a host name used by another instance is refused
+    [Setup]    The copy exists
+    ${output} =    Run task    module/${module_id}/configure-module
+    ...    {"host":"${COPY_HOST}","lets_encrypt":false,"user_domain":"","admin_group":"","ldap_sync":false,"mail_from":"${MAIL_FROM}","language":"en_GB"}
+    ...    decode_json=${FALSE}    rc_expected=2
+    Should Contain    ${output}    domain_already_used_in_traefik
+
+Remove the copy
+    Skip If    '${copy_id}' == ''    no copy was restored
+    Should Not Be Equal    ${copy_id}    ${module_id}
+    ${rc} =    Execute Command    remove-module --no-preserve ${copy_id}
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Set Suite Variable    ${copy_id}    ${EMPTY}
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+
+Remove the test backup
+    IF    $backup_key is not None
+        Run task    module/${module_id}/remove-enrollment-key    {"id":${backup_key['id']}}
+    END
+    FOR    ${bid}    IN    @{backup_ids}
+        Run task    cluster/remove-backup    {"id":${bid}}
+    END
+    IF    ${repository_created}
+        Run task    cluster/remove-backup-repository    {"id":"${repository}"}
+    END
+    Run task    module/${module_id}/configure-module    {${BASE_CONFIG}}

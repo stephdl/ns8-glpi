@@ -13,24 +13,25 @@ ${GLPI_PHP}          podman exec glpi-app php -d display_errors=stderr -r 'requi
 
 *** Keywords ***
 HTTP code
-    [Arguments]    ${url}    ${options}=${EMPTY}
-    ${code} =    Execute Command    curl -sk ${options} -o /dev/null -w "\%{http_code}" -H "Host: ${TEST_HOST}" ${url}
+    [Arguments]    ${url}    ${options}=${EMPTY}    ${host}=${TEST_HOST}
+    ${code} =    Execute Command    curl -sk ${options} -o /dev/null -w "\%{http_code}" -H "Host: ${host}" ${url}
     RETURN    ${code}
 
 GLPI answers
-    ${code} =    HTTP code    https://127.0.0.1/    -L
+    [Arguments]    ${host}=${TEST_HOST}
+    ${code} =    HTTP code    https://127.0.0.1/    -L    ${host}
     Should Be Equal    ${code}    200
 
 GLPI php
-    [Arguments]    ${code}
-    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} ${GLPI_PHP} ${code}'
+    [Arguments]    ${code}    ${id}=${module_id}
+    ${output}  ${rc} =    Execute Command    runagent -m ${id} ${GLPI_PHP} ${code}'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     RETURN    ${output}
 
 Saved data
-    [Arguments]    ${pcid}    ${tid}
-    ${output} =    GLPI php    $pc = new Computer(); $pc->getFromDB(${pcid}); $t = new Ticket(); $t->getFromDB(${tid}); echo json_encode([$pc->fields["name"], $pc->fields["serial"], $t->fields["name"], strip_tags(html_entity_decode($t->fields["content"])), countElementsInTable("glpi_items_tickets", ["tickets_id" => ${tid}, "itemtype" => "Computer", "items_id" => ${pcid}]), countElementsInTable("glpi_itilfollowups", ["itemtype" => "Ticket", "items_id" => ${tid}])]);
+    [Arguments]    ${pcid}    ${tid}    ${id}=${module_id}
+    ${output} =    GLPI php    $pc = new Computer(); $pc->getFromDB(${pcid}); $t = new Ticket(); $t->getFromDB(${tid}); echo json_encode([$pc->fields["name"], $pc->fields["serial"], $t->fields["name"], strip_tags(html_entity_decode($t->fields["content"])), countElementsInTable("glpi_items_tickets", ["tickets_id" => ${tid}, "itemtype" => "Computer", "items_id" => ${pcid}]), countElementsInTable("glpi_itilfollowups", ["itemtype" => "Ticket", "items_id" => ${tid}])]);    ${id}
     RETURN    ${output}
 
 Log in to GLPI
@@ -39,3 +40,9 @@ Log in to GLPI
     ${page} =    Execute Command
     ...    jar=$(mktemp); curl -sk -c $jar -b $jar --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ -o /dev/null; curl -sk -L -c $jar -b $jar --resolve ${TEST_HOST}:443:127.0.0.1 --data-urlencode 'login_name=${user}' --data-urlencode 'login_password=${password}' https://${TEST_HOST}/front/login.php; rm -f $jar
     RETURN    ${page}
+
+Inventory token
+    [Arguments]    ${key}
+    ${output} =    Execute Command
+    ...    curl -sk --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/api.php/token -d grant_type=client_credentials -d scope=inventory -d client_id=${key['client_id']} -d client_secret=${key['client_secret']} -w " \%{http_code}"
+    RETURN    ${output}

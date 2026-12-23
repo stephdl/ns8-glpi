@@ -70,7 +70,8 @@ The first start installs the GLPI database, it takes about one minute. Open
   jobs: GLPI 12 gives them only on the plugin URL.
 - The install commands use GLPI Agent 1.21. The 1.22 RPM misses its Perl dependencies
   ([glpi-agent#1286](https://github.com/glpi-project/glpi-agent/issues/1286)).
-- A clone has no web route until you give it a new host name.
+- A clone has no web route until its settings are saved. Give it a new host name: the host name of
+  its source is accepted, and both would share it.
 
 ## Testing
 

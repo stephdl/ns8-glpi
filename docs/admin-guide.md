@@ -173,8 +173,24 @@ passwords must match `config_db.php`, stored in the volume, so they go together.
 A restore gives back the settings, the data and the `glpi` password. If the user domain is not in
 the cluster, LDAP login is disabled and local accounts still work.
 
-A clone keeps the host name of its source and gets no Traefik route, so both do not answer on the
-same name. Set a new host name in Settings to make it reachable. A move keeps its host name.
+A clone has no Traefik route until its settings are saved. Give it a new host name then: the host
+name of its source is accepted, and both instances would share it. A move keeps its host name.
+
+A restore in place replaces the instance. The old instance is removed at the end of the restore,
+and the host name may not answer for a few seconds while this happens.
+
+A restore next to a running source gives a copy with the same host name. Either instance may
+answer on that name, so give the copy a new host name in Settings. If GLPI already knows agents, use
+**Change host name** first.
+
+Let's Encrypt is off after a restore or a move, because the DNS may not point to the node yet. Turn
+it on again in Settings when the DNS points to the node.
+
+An email still queued in GLPI when the backup was made may be sent twice.
+
+A backup made with release 1.1.0 or older cannot be restored while its source is installed, also
+in place. The restore installs the release that made the backup, and that release refuses the host
+name of the source. When such a restore works, it keeps the Let's Encrypt setting of the backup.
 
 ## Upgrade
 
