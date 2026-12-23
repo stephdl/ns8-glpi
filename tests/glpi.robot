@@ -126,7 +126,12 @@ Check a missing admin password is rejected
     Should Contain    ${output}    admin_password_required
 
 Check if glpi can be configured
-    Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"admin_password":"${GLPI_PASSWORD}"}
+    # A new install saves inventory enabled. The update scenario asks for unmanaged, so the update hook keeps the settings made by hand
+    IF    '${SCENARIO}' == 'update'
+        Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"admin_password":"${GLPI_PASSWORD}","inventory":"unmanaged","deploy":"unmanaged"}
+    ELSE
+        Run task    module/${module_id}/configure-module    {${BASE_CONFIG},"admin_password":"${GLPI_PASSWORD}"}
+    END
     ${config} =    Run task    module/${module_id}/get-configuration    {}
     Should Be Equal    ${config['host']}    ${TEST_HOST}
     Should Be True    ${config['admin_password_set']}
@@ -156,8 +161,8 @@ Fill glpi with data
     Set Suite Variable    ${glpi_image_before}    ${image}
 
 Set the inventory by hand in GLPI
-    # Before the module managed the inventory, an admin may have turned it on in GLPI
-    Skip If    '${SCENARIO}' != 'update'    only an instance installed before these settings can have them
+    # An admin may have set the inventory in GLPI on an instance the module leaves unmanaged
+    Skip If    '${SCENARIO}' != 'update'    only an unmanaged instance keeps settings made by hand
     GLPI php    Config::setConfigurationValues("inventory", ["enabled_inventory" => 1, "auth_required" => "basic_auth", "basic_auth_login" => "ci-manual", "basic_auth_password" => (new GLPIKey())->encrypt("Ci-Manual-1"), "import_volume" => 0]);
     ${settings} =    Inventory settings in GLPI
     # Robot variable names ignore case: a name apart from ${HAND_INVENTORY}
@@ -188,7 +193,7 @@ Check the settings survive the update
 
 Check the inventory set by hand survives the update
     Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
-    # An updated instance is unmanaged: the module must not touch what the admin set in GLPI
+    # The instance is unmanaged because the scenario asked for it: the module must not touch what the admin set in GLPI
     ${settings} =    Inventory settings in GLPI
     Should Be Equal    ${settings}    ${inventory_before}
     Should Be Equal    ${settings['auth_required']}    basic_auth
@@ -258,7 +263,7 @@ Check a reconfigure without password is accepted
 
 Check the agent settings of the scenario
     ${config} =    Run task    module/${module_id}/get-configuration    {}
-    # An updated instance keeps what the admin set in GLPI, a new one gets OAuth enrollment keys
+    # The update scenario is unmanaged because it asked for it and keeps what the admin set in GLPI, a new one gets OAuth enrollment keys
     IF    '${SCENARIO}' == 'update'
         Should Be Equal    ${config['inventory']}    unmanaged
         Should Be Equal    ${config['deploy']}    unmanaged
