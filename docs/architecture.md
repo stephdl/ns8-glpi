@@ -141,6 +141,12 @@ Before the backup, `module-dump-state` dumps the `glpi` database to `state/glpi.
 `module-cleanup-state` deletes it after. The backup holds the dump, both secrets files and the
 `glpi-data` volume. `mysql-data` is not backed up as is.
 
+`state-exclude.conf` leaves four folders of `glpi-data` out of the backup: `files/_cache`,
+`files/_sessions`, `files/_tmp` and `logs`. They hold caches, sessions, temporary files and logs
+that GLPI does not need to run. The GLPI container creates them again at each start, owned by
+`www-data`, so the restore has nothing to do. The other GLPI folders stay in the backup, because
+they may hold user data.
+
 The host name tells a configured instance from a new one. Without `TRAEFIK_HOST` the instance was
 never configured, so there is nothing to dump. Restic only warns about the missing `glpi.sql` and
 the backup succeeds.
