@@ -9,12 +9,6 @@ ${AGENT_NEW}         1.21
 ${READER_PASSWORD}   Ci,Reader-2026
 
 *** Keywords ***
-Inventory token
-    [Arguments]    ${key}
-    ${output} =    Execute Command
-    ...    curl -sk --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/api.php/token -d grant_type=client_credentials -d scope=inventory -d client_id=${key['client_id']} -d client_secret=${key['client_secret']} -w " \%{http_code}"
-    RETURN    ${output}
-
 Agent contact
     [Arguments]    ${headers}
     ${output} =    Execute Command

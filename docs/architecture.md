@@ -146,7 +146,14 @@ with no network, through the `docker-entrypoint-initdb.d` of the image. Then it 
 `configure-module`, without user domain if it is not in the cluster.
 
 `clone-module` without `replace` binds the user domain and stops: the clone has no route until
-it gets a new host name. With `replace`, a move, it runs `configure-module` with the same host.
+its settings are saved. The host check accepts the host of the source, so the admin should give a
+new one. With `replace`, a move, it runs `configure-module` with the same host.
+
+The host check of `configure-module` accepts the host saved in the instance settings. A restored or
+moved instance has no route yet, while the old instance keeps its route until the core removes it.
+So two routes may exist for the same host for a while. A restore and a move always send
+`lets_encrypt` false: the DNS may not point to the node yet, and a refused certificate would fail
+the task.
 
 ## Update
 

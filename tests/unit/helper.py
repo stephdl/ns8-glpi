@@ -27,14 +27,15 @@ def step_path(action, step):
     return os.path.join(IMAGEROOT, "actions", action, step)
 
 
-def run_step(action, step, stdin=None, env=None, files=None, route=None):
+def run_step(action, step, stdin=None, env=None, files=None, route=None, route_in_use=False):
     """Run one action step in this process, as the agent of NS8 would run it.
 
     The step runs in an empty working directory, with only the given environment.
     A test can replace glpi_agents.run, the socket or TLS around this call.
     files maps a relative path to its content, for files the step looks for.
+    route_in_use is the answer of Traefik when the step asks if a host is taken.
     """
-    agent.reset(route)
+    agent.reset(route, route_in_use)
     out = io.StringIO()
     err = io.StringIO()
     saved_env = dict(os.environ)
