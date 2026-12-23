@@ -28,7 +28,7 @@ function fail(string $message): never
     exit(1);
 }
 
-// GLPI timestamps are in UTC with no zone: give the UI an epoch it cannot misread
+// GLPI timestamps carry no zone: give the UI an epoch it cannot misread
 function epoch(string $column): Glpi\DBAL\QueryExpression
 {
     global $DB;

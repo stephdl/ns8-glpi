@@ -165,6 +165,41 @@ inventory has no authentication method, when emails fail, or when the automatic 
 run for 15 minutes. The container runs them every minute: a longer silence means they stopped,
 and emails and deploy jobs wait. Restart the application then.
 
+## Time zone
+
+GLPI uses the time zone of the node, for PHP and for the database. The module reads it at each
+start of the application. After a change of the node time zone, restart the application from the
+**Status** page.
+
+A time zone set in GLPI wins: the global one in **Setup > General > Default values**, and the one
+a user sets in the preferences. When the module cannot read the node time zone, GLPI runs in UTC
+and the module logs a warning.
+
+Older releases ran GLPI in UTC. At the update, two kinds of times behave differently.
+
+A date with a time keeps its moment, and GLPI shows it in local time. This holds for tickets, and
+for a time typed by hand, such as a planned task. Its shown hour moves: a task planned at 14:00
+under UTC shows at 15:00 in Paris in winter.
+
+An hour with no date keeps its number, and now means local time. This holds for the hours of the
+calendars, the support hours of the contracts, and the run window of the automatic actions. A
+calendar of 08:00 to 20:00 was in UTC and is now in local time. New SLA due dates and the runs of
+the automatic actions follow it. If you had shifted these hours to make up for UTC, put them back.
+
+After the update, check the planned tasks, the calendars, the contract hours and the run windows
+of the automatic actions.
+
+In a zone with summer time, the **Status** page may warn for up to one hour each autumn, in the
+repeated hour, that the automatic actions stopped.
+
+GLPI converts the dates only when `use_timezones` is true in `config_db.php`, in the `glpi-data`
+volume. It is true after an install. If someone turned it off, PHP and the database disagree and
+new dates are wrong. Turn it on again, then restart the application:
+
+```sh
+runagent -m glpi1 podman exec -ti glpi-app php /var/www/glpi/bin/console database:enable_timezones
+```
+
 ## Backup, restore, clone and move
 
 The backup holds a dump of the database, the database passwords and the `glpi-data` volume. The

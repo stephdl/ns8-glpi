@@ -89,6 +89,10 @@ fails when the forge release ships a newer GLPI than the image under test.
 Then both check the password rules, that the default `glpi` password no longer logs in, that the
 admin logs in, and that a reconfigure without password is accepted. The CI runs both scenarios.
 
+The time zone suite checks that GLPI follows the zone of the node after a restart, and that a
+zone set in GLPI still wins. On a node in UTC it sets the node to `Asia/Kolkata` and puts UTC back
+at the end. On a node in any other zone it changes nothing and skips the UTC fallback case.
+
 ```sh
 ./test-module.sh <leader address> ghcr.io/stephdl/glpi:latest [install|update]
 ```

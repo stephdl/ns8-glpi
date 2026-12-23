@@ -45,7 +45,9 @@ always secure, as Traefik forces HTTPS.
 `glpi.service` creates the pod, with the GLPI host name as host name. It starts
 `mariadb-app.service`, which waits for the database to answer, then `glpi-app.service`. The GLPI
 entrypoint installs the database at the first start, and updates its schema when the image
-changes. MariaDB updates its own tables with `MARIADB_AUTO_UPGRADE`.
+changes. MariaDB updates its own tables with `MARIADB_AUTO_UPGRADE`. Before each start of
+`glpi-app`, `expand-timezone` writes the time zone of the node into `state/php-timezone.ini`.
+GLPI then sets the same zone on its database session.
 
 `glpi-ldap-sync.timer` runs `glpi-ldap-sync.service` daily, with a random delay up to one hour.
 It runs `ldap:synchronize_users` in `glpi-app`, only while it runs. `configure-module` turns the
@@ -60,6 +62,7 @@ timer on or off with `ldap_sync`.
 | `state/secrets/mariadb.env`, `state/secrets/glpi.env` | database passwords, random at `create-module` |
 | `glpi/local_define.php` | trusted proxy and forwarded headers |
 | `glpi/php-ns8.ini` | secure session cookie |
+| `state/php-timezone.ini` | `date.timezone` of PHP, written at each start, not in the backup |
 
 ## glpi-apply-config
 
