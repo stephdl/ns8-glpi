@@ -34,6 +34,16 @@
         "glpi-project/glpi-agent"
       ],
       "allowedVersions": "!/^1\\.22$/"
+    },
+    {
+      "description": "Keep Python at 3.11 in the workflows, it is the version ns8-core installs on Rocky Linux and a newer one accepts syntax that fails there",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "allowedVersions": "/^3\\.11\\./"
     }
   ],
   "customManagers": [
