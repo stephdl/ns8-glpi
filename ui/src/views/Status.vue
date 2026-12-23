@@ -283,16 +283,27 @@
     <!-- services -->
     <cv-row>
       <cv-column class="page-subtitle">
-        <h4>{{ $t("status.failed_services") }}</h4>
+        <h4>{{ $tc("status.services", 2) }}</h4>
       </cv-column>
     </cv-row>
-    <cv-row v-if="!loading.getStatus">
-      <cv-column v-if="!status.services.length">
+    <cv-row v-if="!loading.getStatus && !loading.getConfiguration">
+      <cv-column v-if="error.getStatus || !status.services.length">
         <cv-tile light>
           <NsEmptyState :title="$t('status.no_services')"> </NsEmptyState>
         </cv-tile>
       </cv-column>
-      <cv-column v-else-if="!failedServices.length">
+      <cv-column v-else-if="!servicesList.length && error.getConfiguration">
+        <cv-tile light>
+          <NsEmptyState :title="$t('error.cannot_retrieve_configuration')">
+          </NsEmptyState>
+        </cv-tile>
+      </cv-column>
+      <cv-column v-else-if="!servicesList.length && !host">
+        <cv-tile light>
+          <NsEmptyState :title="$t('status.not_configured')"> </NsEmptyState>
+        </cv-tile>
+      </cv-column>
+      <cv-column v-else-if="!servicesList.length">
         <cv-tile light>
           <NsEmptyState :title="$t('status.all_services_running')">
             <template #pictogram>
@@ -306,7 +317,7 @@
           class="card-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4"
         >
           <NsSystemdServiceCard
-            v-for="service in failedServices"
+            v-for="service in servicesList"
             :key="service.name"
             light
             class="min-height-card"
@@ -315,6 +326,11 @@
             :failed="service.failed"
             :enabled="service.enabled"
             :icon="Cube32"
+            :failedLabel="$t('status.service_failed')"
+            :activeLabel="core.$t('common.active')"
+            :inactiveLabel="core.$t('common.not_active')"
+            :enabledLabel="core.$t('common.enabled')"
+            :disaledLabel="core.$t('common.disabled')"
           />
         </div>
       </cv-column>
@@ -488,6 +504,7 @@ import {
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import ModuleTask from "@/mixins/moduleTask";
 import { isOutdated } from "@/agentVersion";
+import { servicesToShow } from "@/servicesToShow";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 import Laptop32 from "@carbon/icons-vue/es/laptop/32";
 import InventoryManagement32 from "@carbon/icons-vue/es/inventory-management/32";
@@ -581,7 +598,7 @@ export default {
     i18nVolumesTableColumns() {
       return this.i18nColumns(this.volumesTableColumns);
     },
-    // A stopped GLPI shows in the failed services, the health cards stay empty
+    // A stopped GLPI shows in the services section, the health cards stay empty
     healthReady() {
       return !!(this.health && this.health.running);
     },
@@ -664,11 +681,8 @@ export default {
       }
       return warnings;
     },
-    failedServices() {
-      if (!this.status || !this.status.services) {
-        return [];
-      }
-      return this.status.services.filter((service) => service.failed);
+    servicesList() {
+      return servicesToShow(this.status && this.status.services, this.host);
     },
   },
   beforeRouteEnter(to, from, next) {
