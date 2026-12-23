@@ -13,6 +13,12 @@ ${repository_created}    ${FALSE}
 ${fresh_id}          ${EMPTY}
 ${fresh_snapshot}    ${EMPTY}
 @{backup_ids}
+# Document needs a logged in user and an active entity
+${DOC_SESSION}       $u = new User(); $u->getFromDBbyName("glpi"); $_SESSION["glpiID"] = $u->getID(); $_SESSION["glpiname"] = "glpi"; $_SESSION["glpiactive_entity"] = 0; $_SESSION["glpiactiveentities"] = [0]; $_SESSION["glpiactiveentities_string"] = chr(39)."0".chr(39); $_SESSION["glpiactiveprofile"] = ["id" => 4, "interface" => "central"];
+${DOC_CONTENT}       document-in-the-backup
+${MARKER}            ci-left-out.txt
+# The folders the backup leaves out, as the GLPI container sees them
+@{LEFT_OUT}          /var/glpi/files/_cache    /var/glpi/files/_sessions    /var/glpi/files/_tmp    /var/glpi/logs
 
 *** Keywords ***
 Add a backup of
@@ -54,6 +60,32 @@ The copy exists
 The never configured backup exists
     Should Not Be Empty    ${fresh_snapshot}    the never configured instance has no backup
 
+Saved document
+    [Arguments]    ${doc}    ${id}=${module_id}
+    ${output} =    GLPI php    $d = new Document(); if (!$d->getFromDB(${doc})) { fwrite(STDERR, "no document ${doc}"); exit(1); } echo file_get_contents(GLPI_DOC_DIR . "/" . $d->fields["filepath"]);    ${id}
+    RETURN    ${output}
+
+The restored data is complete in
+    [Arguments]    ${id}
+    ${data} =    Saved data    ${pcid}    ${tid}    ${id}
+    Should Be Equal    ${data}    ${data_before}
+    ${output}  ${rc} =    Execute Command    runagent -m ${id} podman exec glpi-app cat /var/glpi/files/ci-update.txt
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal    ${output}    saved-by-the-ci
+    ${content} =    Saved document    ${doc_id}    ${id}
+    Should Be Equal    ${content}    ${DOC_CONTENT}
+    FOR    ${dir}    IN    @{LEFT_OUT}
+        # GLPI does not start without these folders
+        ${rc} =    Execute Command    runagent -m ${id} podman exec glpi-app test -d ${dir}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0    ${dir} is missing after the restore
+        # A failed podman exec gives another code than 1, so it never passes as a missing file
+        ${rc} =    Execute Command    runagent -m ${id} podman exec glpi-app test -e ${dir}/${MARKER}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    1    ${dir}/${MARKER} came back with the restore
+    END
+
 Start GLPI again
     Execute Command    runagent -m ${module_id} systemctl --user start glpi.service mariadb-app.service glpi-app.service
     Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
@@ -74,6 +106,19 @@ Prepare the data to restore
     ${uuid} =    Execute Command    runagent -m ${module_id} printenv MODULE_UUID
     Should Not Be Empty    ${uuid}
     Set Suite Variable    ${module_uuid}    ${uuid}
+    # A document added from _tmp, as a form upload does, must survive without _tmp
+    ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app sh -c 'echo ${DOC_CONTENT} > /var/glpi/files/_tmp/ci-backup.txt'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    ${doc} =    GLPI php    ${DOC_SESSION} $d = new Document(); $id = $d->add(["name" => "ci-backup-document", "entities_id" => 0, "_filename" => ["ci-backup.txt"]]); if (!$id) { fwrite(STDERR, "add failed"); exit(1); } echo $id;
+    Set Suite Variable    ${doc_id}    ${doc}
+    ${content} =    Saved document    ${doc_id}
+    Should Be Equal    ${content}    ${DOC_CONTENT}
+    FOR    ${dir}    IN    @{LEFT_OUT}
+        ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app sh -c 'echo left-out > ${dir}/${MARKER} && test -f ${dir}/${MARKER}'
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0    no marker in ${dir}
+    END
 
 Use the node local backup repository
     # A repository URL must be unique: reuse the node's one if it exists.
@@ -110,12 +155,7 @@ Restore the backup in place
 
 Check the restored instance has its data
     [Setup]    The restore in place has run
-    ${data} =    Saved data    ${pcid}    ${tid}
-    Should Be Equal    ${data}    ${data_before}
-    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} podman exec glpi-app cat /var/glpi/files/ci-update.txt
-    ...    return_rc=True
-    Should Be Equal As Integers    ${rc}  0
-    Should Be Equal    ${output}    saved-by-the-ci
+    The restored data is complete in    ${module_id}
 
 Check the restored instance has its settings
     [Setup]    The restore in place has run
@@ -151,12 +191,7 @@ Check the copy has its data
     [Setup]    The copy exists
     # Two routes share the host name here: reach the copy through its container only
     Wait Until Keyword Succeeds    30 times    10 seconds    Saved data    ${pcid}    ${tid}    ${copy_id}
-    ${data} =    Saved data    ${pcid}    ${tid}    ${copy_id}
-    Should Be Equal    ${data}    ${data_before}
-    ${output}  ${rc} =    Execute Command    runagent -m ${copy_id} podman exec glpi-app cat /var/glpi/files/ci-update.txt
-    ...    return_rc=True
-    Should Be Equal As Integers    ${rc}  0
-    Should Be Equal    ${output}    saved-by-the-ci
+    The restored data is complete in    ${copy_id}
 
 Give the copy a new host name
     [Setup]    The copy exists

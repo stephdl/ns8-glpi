@@ -168,7 +168,9 @@ and emails and deploy jobs wait. Restart the application then.
 ## Backup, restore, clone and move
 
 The backup holds a dump of the database, the database passwords and the `glpi-data` volume. The
-passwords must match `config_db.php`, stored in the volume, so they go together.
+passwords must match `config_db.php`, stored in the volume, so they go together. The caches,
+sessions, temporary files and logs of GLPI are not in the backup, so users log in again after a
+restore.
 
 A backup of a configured instance needs MariaDB running, because the dump is made from it. If
 MariaDB is not running, or the dump fails, the backup fails with a message in the log. The older
