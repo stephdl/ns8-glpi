@@ -10,6 +10,8 @@ ${BASE_CONFIG}       "host":"${TEST_HOST}","lets_encrypt":false,"user_domain":""
 ${SCENARIO}          install
 # Boots the GLPI kernel in glpi-app, so the tests use its own classes. Single quotes stay out of the PHP code.
 ${GLPI_PHP}          podman exec glpi-app php -d display_errors=stderr -r 'require "/var/www/glpi/vendor/autoload.php"; (new Glpi\\Kernel\\Kernel())->boot();
+# Puts GLPI_PHP code in the session of the glpi super-admin, so the writes run through GLPI classes like the UI does
+${AS_GLPI_ADMIN}     $u = new User(); $u->getFromDBbyName("glpi"); $_SESSION["glpiID"] = $u->getID(); $_SESSION["glpiname"] = "glpi"; $_SESSION["glpiactive_entity"] = 0; $_SESSION["glpiactiveentities"] = [0]; $_SESSION["glpiactiveentities_string"] = chr(39)."0".chr(39); $_SESSION["glpiactiveprofile"] = ["id" => 4, "interface" => "central"];
 
 *** Keywords ***
 HTTP code
