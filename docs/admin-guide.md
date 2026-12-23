@@ -170,6 +170,13 @@ and emails and deploy jobs wait. Restart the application then.
 The backup holds a dump of the database, the database passwords and the `glpi-data` volume. The
 passwords must match `config_db.php`, stored in the volume, so they go together.
 
+A backup of a configured instance needs MariaDB running, because the dump is made from it. If
+MariaDB is not running, or the dump fails, the backup fails with a message in the log. The older
+backups stay. Start GLPI and run the backup again.
+
+An instance that was never configured has no database. It can be backed up and restored, and it
+stays not configured after the restore, with the defaults of a new install.
+
 A restore gives back the settings, the data and the `glpi` password. If the user domain is not in
 the cluster, LDAP login is disabled and local accounts still work.
 

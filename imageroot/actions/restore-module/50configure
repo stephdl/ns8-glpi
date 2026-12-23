@@ -14,6 +14,10 @@ from agent.ldapproxy import Ldapproxy
 request = json.load(sys.stdin)
 renv = request['environment']
 
+# A never configured instance stays so: no service starts and no route is added
+if not renv.get("TRAEFIK_HOST"):
+    sys.exit(0)
+
 user_domain = renv.get("USER_DOMAIN", "")
 admin_group = renv.get("ADMIN_GROUP", "")
 if user_domain and user_domain not in Ldapproxy().get_domains_list():

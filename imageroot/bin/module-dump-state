@@ -7,15 +7,32 @@
 
 set -e
 
-if ! systemctl --user -q is-active mariadb-app.service; then
+# A dump left by an older run must never reach the backup in place of a fresh one
+rm -f glpi.sql glpi.sql.tmp
+
+# Without a host name the instance was never configured: it has no database to dump
+if [ -z "${TRAEFIK_HOST}" ]; then
     exit 0
 fi
 
-podman exec mariadb-app sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
+if ! systemctl --user -q is-active mariadb-app.service; then
+    echo "[ERROR] MariaDB is not running, the database cannot be dumped. Start GLPI before the backup." 1>&2
+    exit 1
+fi
+
+# The core skips module-cleanup-state after a failure, so a partial dump is removed here
+trap 'rm -f glpi.sql.tmp' EXIT
+
+if ! podman exec mariadb-app sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
         --databases glpi \
         --default-character-set=utf8mb4 \
         --skip-dump-date \
         --single-transaction \
         --quick \
         --routines \
-        --add-drop-table' > glpi.sql
+        --add-drop-table' > glpi.sql.tmp; then
+    echo "[ERROR] The dump of the GLPI database failed." 1>&2
+    exit 1
+fi
+
+mv glpi.sql.tmp glpi.sql

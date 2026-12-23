@@ -8,6 +8,16 @@
 set -e -o pipefail
 exec 1>&2 # Redirect any output to the journal (stderr)
 
+# A never configured instance has no database in its backup
+if [ -z "${TRAEFIK_HOST}" ]; then
+    exit 0
+fi
+
+if [ ! -f glpi.sql ]; then
+    echo "[ERROR] The backup has no database dump. Restore another backup." 1>&2
+    exit 1
+fi
+
 mkdir -vp initdb.d
 mv -v glpi.sql initdb.d
 # The MariaDB entrypoint sources this script after loading the dump: stop the temporary server and exit
