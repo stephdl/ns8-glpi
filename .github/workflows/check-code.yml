@@ -10,27 +10,15 @@ permissions:
   contents: read
 
 jobs:
-  scripts:
-    name: "Shell, PHP and Python syntax, unit tests"
-    # Pinned because ubuntu-latest moves: 26.04 has PHP 8.5 like the GLPI image
+  agent-checksums:
+    name: "GLPI Agent checksums"
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      # Python 3.11 is the version ns8-core installs on Rocky Linux, the runner default is newer
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-      - name: Show the tool versions
-        run: |
-          php --version
-          shellcheck --version
-      - run: tests/check-syntax.sh
       - run: tests/check-agent-checksums.sh
-      - name: Python unit tests
-        run: python3 -B -m unittest discover -s tests/unit
 
   ui:
-    name: "UI lint, unit tests"
+    name: "UI lint"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -49,9 +37,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.versions.outputs.node }}
-      # No package is needed, so the tests run before the install
-      - name: JavaScript unit tests
-        run: node --test 'tests/unit/*.test.mjs'
       - run: npm install -g corepack@${{ steps.versions.outputs.corepack }} && corepack enable
       - name: Install the dependencies
         working-directory: ui

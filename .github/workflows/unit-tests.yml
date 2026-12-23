@@ -1,0 +1,44 @@
+name: "Unit tests"
+
+# Called by publish-images.yml: a failure here blocks the image, on branches and tags.
+on:
+  workflow_call:
+  # A pull request from a fork does not publish, so it needs its own run
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: "Syntax and unit tests"
+    # Pinned because ubuntu-latest moves: 26.04 has PHP 8.5 like the GLPI image
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      # Python 3.11 is the version ns8-core installs on Rocky Linux, the runner default is newer
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      # The version comes from build-images.sh, so Renovate keeps one pin only
+      - name: Read the Node version
+        id: versions
+        run: |
+          node_version=$(sed -n 's|.*library/node:\([0-9][0-9.]*\).*|\1|p' build-images.sh | head -n 1)
+          if [ -z "${node_version}" ]; then
+            echo "Cannot read the Node version from build-images.sh"
+            exit 1
+          fi
+          echo "node=${node_version}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+      - name: Show the tool versions
+        run: |
+          php --version
+          shellcheck --version
+      - run: tests/check-syntax.sh
+      - name: Python unit tests
+        run: python3 -B -m unittest discover -s tests/unit
+      - name: JavaScript unit tests
+        run: node --test 'tests/unit/*.test.mjs'
