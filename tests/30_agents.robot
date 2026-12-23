@@ -3,9 +3,9 @@ Library    SSHLibrary
 Resource    glpi.resource
 
 *** Variables ***
-# A real GLPI Agent: installed in this version, then updated to the next one
+# A real GLPI Agent: installed in this version, then updated to the default one of the script.
+# This version must not be the default, so its install checks the list published with the release.
 ${AGENT_OLD}         1.20
-${AGENT_NEW}         1.21
 ${READER_PASSWORD}   Ci,Reader-2026
 
 *** Keywords ***
@@ -169,6 +169,7 @@ Check a real GLPI Agent enrolls and runs a deploy job
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0    ${output}
     Should Contain    ${output}    GLPI Agent ${AGENT_OLD} is linked to
+    Should Contain    ${output}    verified with the list published with the release
     ${agent} =    Agent seen with tag    ci-real    ${AGENT_OLD}
     Should Be True    ${agent['deploy']}
     Set Suite Variable    ${real_agent}    ${agent}
@@ -181,18 +182,23 @@ Check a real GLPI Agent enrolls and runs a deploy job
 Check a real GLPI Agent updates and keeps its settings
     ${before} =    Execute Command    sha256sum /etc/glpi-agent/conf.d/ns8.cfg
     ${enrollment} =    Run task    module/${module_id}/get-enrollment    {}
+    # The repository script is not on the test host, so read the default version in the served one
+    ${default} =    Execute Command    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sed -n 's/^version=//p'
+    Should Not Be Empty    ${default}
+    Should Not Be Equal    ${default}    ${AGENT_OLD}
     # The update command of the Agents page needs no secret
     ${output}  ${rc} =    Execute Command
-    ...    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update --version ${AGENT_NEW}
+    ...    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0    ${output}
-    Should Contain    ${output}    GLPI Agent updated from ${AGENT_OLD} to ${AGENT_NEW}
+    Should Contain    ${output}    verified with this script
+    Should Contain    ${output}    GLPI Agent updated from ${AGENT_OLD} to ${default}
     ${after} =    Execute Command    sha256sum /etc/glpi-agent/conf.d/ns8.cfg
     Should Be Equal    ${before}    ${after}
-    Agent seen with tag    ci-real    ${AGENT_NEW}
+    Agent seen with tag    ci-real    ${default}
     # A second run finds the version there and does nothing
-    ${output} =    Execute Command    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update --version ${AGENT_NEW}
-    Should Contain    ${output}    GLPI Agent ${AGENT_NEW} is already installed
+    ${output} =    Execute Command    curl -fsSL ${enrollment['scripts_url']}/enroll.sh | sh -s -- --update
+    Should Contain    ${output}    GLPI Agent ${default} is already installed
 
 Check a plugin installed by hand is never replaced
     # Without the NS8 marker, the plugin folder belongs to the admin
