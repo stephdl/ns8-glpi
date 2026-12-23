@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   scripts:
-    name: "Shell, PHP and Python syntax"
+    name: "Shell, PHP and Python syntax, unit tests"
     # Pinned because ubuntu-latest moves: 26.04 has PHP 8.5 like the GLPI image
     runs-on: ubuntu-26.04
     steps:
@@ -25,9 +25,11 @@ jobs:
           php --version
           shellcheck --version
       - run: tests/check-syntax.sh
+      - name: Python unit tests
+        run: python3 -B -m unittest discover -s tests/unit
 
   ui:
-    name: "UI lint"
+    name: "UI lint, unit tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +48,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.versions.outputs.node }}
+      # No package is needed, so the tests run before the install
+      - name: JavaScript unit tests
+        run: node --test 'tests/unit/*.test.mjs'
       - run: npm install -g corepack@${{ steps.versions.outputs.corepack }} && corepack enable
       - name: Install the dependencies
         working-directory: ui
