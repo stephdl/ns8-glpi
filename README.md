@@ -92,6 +92,19 @@ admin logs in, and that a reconfigure without password is accepted. The CI runs 
 ./test-module.sh <leader address> ghcr.io/stephdl/glpi:latest [install|update]
 ```
 
+### Unit tests
+
+The unit tests in [tests/unit/](tests/unit/) need no NS8 node. Run them from the root of the
+repository:
+
+```sh
+python3 -B -m unittest discover -s tests/unit
+node --test 'tests/unit/*.test.mjs'
+```
+
+The first command tests the Python action steps with a fake `agent` module. The second tests the
+UI code. The CI runs both on every pull request.
+
 ## UI translation
 
 Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
