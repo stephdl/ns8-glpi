@@ -39,6 +39,10 @@ def set_env(name, value):
     calls.append(("set_env", name, value))
 
 
+def dump_env():
+    calls.append(("dump_env",))
+
+
 def get_route(module_id):
     calls.append(("get_route", module_id))
     return dict(route)

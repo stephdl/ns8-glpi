@@ -10,17 +10,24 @@ ${restored}          ${FALSE}
 ${copy_id}           ${EMPTY}
 ${backup_key}        ${None}
 ${repository_created}    ${FALSE}
+${fresh_id}          ${EMPTY}
+${fresh_snapshot}    ${EMPTY}
 @{backup_ids}
 
 *** Keywords ***
-Back up the instance
+Add a backup of
     [Arguments]    ${id}
     # A restore gives the instance a new id, so each backup names the current one.
     # run-backup skips a disabled backup, so enable it on a far schedule.
-    ${uuid} =    Execute Command    runagent -m ${id} printenv MODULE_UUID
     ${bid} =    Run task    cluster/add-backup
     ...    {"name":"glpi-test","instances":["${id}"],"repository":"${repository}","schedule":"*-12-31 03:17:00","retention":5,"enabled":true}
     Append To List    ${backup_ids}    ${bid}
+    RETURN    ${bid}
+
+Back up the instance
+    [Arguments]    ${id}
+    ${uuid} =    Execute Command    runagent -m ${id} printenv MODULE_UUID
+    ${bid} =    Add a backup of    ${id}
     ${before} =    Run task    cluster/read-backup-snapshots
     ...    {"repository":"${repository}","path":"glpi/${uuid}"}    rc_expected=${None}
     Run task    cluster/run-backup    {"id":${bid}}
@@ -32,9 +39,9 @@ Back up the instance
     RETURN    ${latest}[id]
 
 Restore the snapshot
-    [Arguments]    ${snapshot}    ${replace}
+    [Arguments]    ${snapshot}    ${replace}    ${uuid}=${module_uuid}
     ${out} =    Run task    cluster/restore-module
-    ...    {"repository":"${repository}","path":"glpi/${module_uuid}","snapshot":"${snapshot}","node":1,"replace":${replace}}
+    ...    {"repository":"${repository}","path":"glpi/${uuid}","snapshot":"${snapshot}","node":1,"replace":${replace}}
     RETURN    ${out}[module_id]    ${out}[module_uuid]
 
 The restore in place has run
@@ -43,6 +50,13 @@ The restore in place has run
 
 The copy exists
     Should Not Be Empty    ${copy_id}    the restore next to the source did not complete
+
+The never configured backup exists
+    Should Not Be Empty    ${fresh_snapshot}    the never configured instance has no backup
+
+Start GLPI again
+    Execute Command    runagent -m ${module_id} systemctl --user start glpi.service mariadb-app.service glpi-app.service
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
 
 *** Test Cases ***
 Prepare the data to restore
@@ -168,6 +182,70 @@ Remove the copy
     Should Be Equal As Integers    ${rc}  0
     Set Suite Variable    ${copy_id}    ${EMPTY}
     Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+
+Check a backup fails when MariaDB is stopped
+    # A backup without a fresh dump would look good and restore old or no data
+    ${uuid} =    Execute Command    runagent -m ${module_id} printenv MODULE_UUID
+    ${bid} =    Add a backup of    ${module_id}
+    ${before} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"glpi/${uuid}"}    rc_expected=${None}
+    ${start} =    Execute Command    date +%s
+    # A dump left by an older run must not reach the backup
+    ${rc} =    Execute Command    runagent -m ${module_id} sh -c 'echo old-dump > glpi.sql'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    # The other services are bound to MariaDB, so the whole pod stops
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop mariadb-app.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Run task    cluster/run-backup    {"id":${bid}}    decode_json=${FALSE}    rc_expected=1
+    ${rc} =    Execute Command    journalctl --no-pager --since @${start} | grep -qF 'MariaDB is not running'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0    the failure message is not in the journal
+    ${rc} =    Execute Command    runagent -m ${module_id} sh -c 'test ! -e glpi.sql && test ! -e glpi.sql.tmp'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0    a dump file is left in the state folder
+    ${after} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"glpi/${uuid}"}    rc_expected=${None}
+    Should Be Equal    ${after}    ${before}    the failed backup changed the snapshots
+    [Teardown]    Start GLPI again
+
+Back up a never configured instance
+    # A new instance has no database yet: its backup must work without a dump
+    ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    &{output} =    Evaluate    ${output}
+    Set Suite Variable    ${fresh_id}    ${output.module_id}
+    ${uuid} =    Execute Command    runagent -m ${fresh_id} printenv MODULE_UUID
+    Should Not Be Empty    ${uuid}
+    Set Suite Variable    ${fresh_uuid}    ${uuid}
+    ${config} =    Run task    module/${fresh_id}/get-configuration    {}
+    Set Suite Variable    ${fresh_config}    ${config}
+    ${snapshot} =    Back up the instance    ${fresh_id}
+    Set Suite Variable    ${fresh_snapshot}    ${snapshot}
+
+Restore the never configured instance
+    [Setup]    The never configured backup exists
+    ${new_id}    ${new_uuid} =    Restore the snapshot    ${fresh_snapshot}    true    ${fresh_uuid}
+    # At once, so the cleanup below removes the instance that exists now
+    Set Suite Variable    ${fresh_id}    ${new_id}
+    Should Be Equal    ${new_uuid}    ${fresh_uuid}
+    # The defaults of a new install must stay, not empty values from the backup
+    ${config} =    Run task    module/${fresh_id}/get-configuration    {}
+    Should Be Equal    ${config}    ${fresh_config}
+    Should Be Empty    ${config['host']}
+    ${rc} =    Execute Command    runagent -m ${fresh_id} systemctl --user is-active glpi.service
+    ...    return_rc=True    return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0    a never configured instance must not start GLPI
+
+Remove the never configured instance
+    Skip If    '${fresh_id}' == ''    no never configured instance was installed
+    Should Not Be Equal    ${fresh_id}    ${module_id}
+    ${rc} =    Execute Command    remove-module --no-preserve ${fresh_id}
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Set Suite Variable    ${fresh_id}    ${EMPTY}
 
 Remove the test backup
     IF    $backup_key is not None

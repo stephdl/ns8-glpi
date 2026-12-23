@@ -141,9 +141,23 @@ Before the backup, `module-dump-state` dumps the `glpi` database to `state/glpi.
 `module-cleanup-state` deletes it after. The backup holds the dump, both secrets files and the
 `glpi-data` volume. `mysql-data` is not backed up as is.
 
+The host name tells a configured instance from a new one. Without `TRAEFIK_HOST` the instance was
+never configured, so there is nothing to dump. Restic only warns about the missing `glpi.sql` and
+the backup succeeds.
+
+`module-dump-state` first removes any `glpi.sql` left by an older run. With a host name, it fails
+when `mariadb-app` is not active. It dumps to `glpi.sql.tmp` and renames it only when the dump
+succeeds. The core skips `module-cleanup-state` after a failure, so the script removes the
+temporary file itself. A failed dump fails the backup before Restic runs: no snapshot is made and
+the older ones stay.
+
 `restore-module` copies the settings back, then loads the dump in a temporary MariaDB container
 with no network, through the `docker-entrypoint-initdb.d` of the image. Then it runs
 `configure-module`, without user domain if it is not in the cluster.
+
+A backup without a host name restores nothing: the steps stop early, so the instance keeps the
+defaults of a new install and starts no service. A backup with a host name but no `glpi.sql`
+stops the restore before MariaDB starts.
 
 `clone-module` without `replace` binds the user domain and stops: the clone has no route until
 its settings are saved. The host check accepts the host of the source, so the admin should give a

@@ -13,6 +13,10 @@ request = json.load(sys.stdin)
 
 original_environment = request['environment']
 
+# A never configured instance must keep the defaults of a new install
+if not original_environment.get("TRAEFIK_HOST"):
+    sys.exit(0)
+
 for evar in [
         "TRAEFIK_HOST",
         "USER_DOMAIN",
