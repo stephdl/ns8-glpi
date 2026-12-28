@@ -198,7 +198,7 @@
                 ref="mail_from"
               />
               <NsInlineNotification
-                v-if="!loading.getConfiguration && !smarthost.enabled"
+                v-if="isConfigLoaded && !smarthost.enabled"
                 kind="warning"
                 :title="$t('settings.smarthost_disabled_title')"
                 :description="$t('settings.smarthost_disabled_description')"
@@ -284,7 +284,7 @@
             </div>
             <div class="section-body">
               <NsInlineNotification
-                v-if="!loading.getConfiguration && !userDomainOptions.length"
+                v-if="isConfigLoaded && !userDomainOptions.length"
                 kind="info"
                 :title="$t('settings.no_user_domain_title')"
                 :description="$t('settings.no_user_domain_description')"
@@ -1063,8 +1063,11 @@ export default {
           continue;
         }
         let message = "settings." + error;
-        // $te ignores the English fallback
-        if (!this.$te(message) && !this.$te(message, "en")) {
+        if (parameter === "mail_from") {
+          // The schema reports several codes for one wrong address
+          message = "settings.mail_from_format";
+          // $te ignores the English fallback
+        } else if (!this.$te(message) && !this.$te(message, "en")) {
           console.error("validation error without text", parameter, error);
           message = "error.validation_error";
         }
@@ -1170,8 +1173,14 @@ export default {
 }
 
 fieldset {
+  min-width: 0;
   border: 0;
   padding: 0;
+}
+
+// Three choices on one line are wider than a phone
+fieldset ::v-deep .bx--radio-button-group {
+  flex-wrap: wrap;
 }
 
 .password-row {
