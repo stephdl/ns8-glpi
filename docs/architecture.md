@@ -67,7 +67,7 @@ timer on or off with `ldap_sync`.
 ## glpi-apply-config
 
 `glpi-apply-config` pushes the module settings into GLPI. It runs at the end of
-`configure-module`, after an update, and on the `smarthost-changed` and `user-domain-changed`
+`configure-module`, after an update, and on the smarthost and user domain
 events. It does nothing while `glpi-app` is stopped. It waits up to 10 minutes for Apache to
 answer, since the first start installs the database.
 
@@ -162,21 +162,31 @@ the older ones stay.
 
 `restore-module` copies the settings back, then loads the dump in a temporary MariaDB container
 with no network, through the `docker-entrypoint-initdb.d` of the image. Then it runs
-`configure-module`, without user domain if it is not in the cluster.
+`configure-module` with the settings of the source.
 
 A backup without a host name restores nothing: the steps stop early, so the instance keeps the
 defaults of a new install and starts no service. A backup with a host name but no `glpi.sql`
 stops the restore before MariaDB starts.
 
-`clone-module` without `replace` binds the user domain and stops: the clone has no route until
-its settings are saved. The host check accepts the host of the source, so the admin should give a
-new one. With `replace`, a move, it runs `configure-module` with the same host.
+`clone-module` does the same, for a clone and for a move: both are identical copies. The request
+comes from `glpi_copy.py`, shared with the restore.
 
-The host check of `configure-module` accepts the host saved in the instance settings. A restored or
-moved instance has no route yet, while the old instance keeps its route until the core removes it.
-So two routes may exist for the same host for a while. A restore and a move always send
+`configure-module` accepts the host and the user domain already saved in the instance settings,
+without a check. A copy has no route yet, while its source keeps its own. So two routes may exist
+for the same host, until the core removes a replaced source or the admin renames one of them. A
+new host used elsewhere, or a new domain that is not in the cluster, is refused. A copy always sends
 `lets_encrypt` false: the DNS may not point to the node yet, and a refused certificate would fail
 the task.
+
+## User domain that goes away and comes back
+
+The core refuses to bind a domain that is not in the cluster, so `configure-module` skips the bind
+and logs a warning. `USER_DOMAIN`, `ADMIN_GROUP` and `LDAP_SYNC` stay in the environment.
+
+`glpi-domain-changed` handles `user-domain-changed` and `service-ldap-changed`. An internal domain
+that comes back sends only the second one. The script binds the domain, waits for the LDAP proxy to
+give it a port, then runs `glpi-apply-config`. It binds only when needed: a bind makes the account
+providers send `service-ldap-changed` again.
 
 ## Update
 

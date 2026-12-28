@@ -6,7 +6,13 @@
 #
 
 import os
+import sys
 import agent
+from agent.ldapproxy import Ldapproxy
 
 user_domain = os.environ["USER_DOMAIN"]
+if user_domain and user_domain not in Ldapproxy().get_domains_list():
+    # The core refuses to bind it: glpi-domain-changed does it when the domain comes back
+    print(agent.SD_WARNING + f"User domain {user_domain} not found, only GLPI local accounts can log in", file=sys.stderr)
+    sys.exit(0)
 agent.bind_user_domains([user_domain] if user_domain else [], check=True)

@@ -15,7 +15,9 @@ agent.set_weight(os.path.basename(__file__), 0)
 
 data = json.load(sys.stdin)
 
-if data["user_domain"] and data["user_domain"] not in Ldapproxy().get_domains_list():
+user_domain = data["user_domain"]
+# The saved domain is accepted even when it is not in the cluster: it may come back
+if user_domain and user_domain != os.environ.get("USER_DOMAIN") and user_domain not in Ldapproxy().get_domains_list():
     agent.set_status('validation-failed')
-    json.dump([{'field': 'user_domain', 'parameter': 'user_domain', 'value': data["user_domain"], 'error': 'user_domain_not_found'}], fp=sys.stdout)
+    json.dump([{'field': 'user_domain', 'parameter': 'user_domain', 'value': user_domain, 'error': 'user_domain_not_found'}], fp=sys.stdout)
     sys.exit(2)

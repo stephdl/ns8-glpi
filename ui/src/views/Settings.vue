@@ -326,6 +326,16 @@
                     class="mg-bottom maxwidth"
                     ref="user_domain"
                   />
+                  <NsInlineNotification
+                    v-if="isConfigLoaded && isUserDomainMissing"
+                    kind="warning"
+                    :title="$t('settings.user_domain_missing_title')"
+                    :description="
+                      $t('settings.user_domain_missing_description')
+                    "
+                    :showCloseButton="false"
+                    class="maxwidth"
+                  />
                   <NsComboBox
                     :key="adminGroupComboKey"
                     v-model="adminGroup"
@@ -616,6 +626,7 @@ export default {
       focusPasswordField: { element: "" },
       isLdapEnabled: false,
       userDomain: "",
+      configuredUserDomain: "",
       userDomains: [],
       adminGroup: "",
       domainGroups: [],
@@ -678,7 +689,7 @@ export default {
       return !this.isAdminPasswordSet || this.isChangePassword;
     },
     isRouteMissing() {
-      // a first configuration has no route yet: only a saved host without route means a clone
+      // a first configuration has no route yet: a saved host without route means a clone of an older release
       return (
         !this.loading.getConfiguration &&
         this.configuredHost &&
@@ -693,11 +704,19 @@ export default {
       }));
     },
     userDomainOptions() {
-      return this.userDomains.map((domain) => ({
+      // keep the saved domain selectable while it is not in the cluster
+      const domains = new Set(this.userDomains);
+      if (this.configuredUserDomain) {
+        domains.add(this.configuredUserDomain);
+      }
+      return [...domains].sort().map((domain) => ({
         name: domain,
         label: domain,
         value: domain,
       }));
+    },
+    isUserDomainMissing() {
+      return !!this.userDomain && !this.userDomains.includes(this.userDomain);
     },
     adminGroupOptions() {
       // keep the saved group selectable even if the list cannot be loaded
@@ -829,15 +848,12 @@ export default {
           this.language = config.language;
           this.isAdminPasswordSet = config.admin_password_set;
           this.userDomains = config.user_domains_list;
-          // a deleted domain would block every save, show it as disabled
-          const hasDomain = config.user_domains_list.includes(
-            config.user_domain
-          );
-          this.isLdapEnabled = hasDomain;
+          this.configuredUserDomain = config.user_domain;
+          this.isLdapEnabled = !!config.user_domain;
           // the admin group must be set before the domain watcher fires
           this.adminGroup = config.admin_group;
-          this.userDomain = hasDomain ? config.user_domain : "";
-          this.isLdapSyncEnabled = hasDomain ? config.ldap_sync : true;
+          this.userDomain = config.user_domain;
+          this.isLdapSyncEnabled = config.user_domain ? config.ldap_sync : true;
           this.smarthost = config.smarthost;
           this.mailFrom = config.mail_from;
           this.inventory = config.inventory;
@@ -862,7 +878,7 @@ export default {
     async listDomainGroups() {
       this.domainGroups = [];
       this.error.listDomainGroups = "";
-      if (!this.userDomain) {
+      if (!this.userDomain || this.isUserDomainMissing) {
         return;
       }
       this.loading.listDomainGroups = true;

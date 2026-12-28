@@ -5,36 +5,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-import os
 import sys
 import json
-import agent
-from agent.ldapproxy import Ldapproxy
+import glpi_copy
 
-request = json.load(sys.stdin)
-renv = request['environment']
-
-# A never configured instance stays so: no service starts and no route is added
-if not renv.get("TRAEFIK_HOST"):
-    sys.exit(0)
-
-user_domain = renv.get("USER_DOMAIN", "")
-admin_group = renv.get("ADMIN_GROUP", "")
-if user_domain and user_domain not in Ldapproxy().get_domains_list():
-    print(agent.SD_WARNING + f"User domain {user_domain} not found, LDAP login disabled. GLPI local accounts still work", file=sys.stderr)
-    user_domain = admin_group = ""
-
-# Let's Encrypt stays off: the DNS may not point to this node yet, and a refused certificate fails the restore
-configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='configure-module', data={
-    "host": renv["TRAEFIK_HOST"],
-    "lets_encrypt": False,
-    "user_domain": user_domain,
-    "admin_group": admin_group,
-    "ldap_sync": renv.get("LDAP_SYNC") == "True",
-    "mail_from": renv.get("MAIL_FROM", ""),
-    "language": renv.get("GLPI_LANGUAGE", "en_GB"),
-    "inventory": renv.get("INVENTORY", "unmanaged"),
-    "inventory_auth": renv.get("INVENTORY_AUTH", "client_credentials"),
-    "deploy": renv.get("DEPLOY", "unmanaged"),
-})
-agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")
+glpi_copy.configure(json.load(sys.stdin)["environment"])
