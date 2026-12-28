@@ -44,7 +44,17 @@
     </cv-row>
     <cv-row>
       <cv-column>
-        <cv-form @submit.prevent="configureModule">
+        <!-- novalidate: the browser check would stop Save before the bar shows the refused fields -->
+        <cv-form
+          novalidate
+          @submit.prevent="configureModule"
+          @mousedown.capture="markPointerPress"
+          @focusin="keepFocusClear"
+          :class="[
+            'settings-form',
+            { 'save-failed': error.configureModule || isSaveRefused },
+          ]"
+        >
           <!-- web access -->
           <cv-tile light class="settings-section">
             <div class="section-intro">
@@ -130,7 +140,8 @@
                 class="maxwidth"
               />
               <NsInlineNotification
-                v-if="validationErrorDetails.length"
+                v-if="isCertificateRefused"
+                ref="certificateError"
                 kind="error"
                 :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
                 :showCloseButton="false"
@@ -449,9 +460,10 @@
               </fieldset>
               <NsInlineNotification
                 v-if="error.deploy"
+                ref="deploy"
                 kind="error"
                 :title="$t('settings.deploy')"
-                :description="error.deploy"
+                :description="$t(error.deploy)"
                 :showCloseButton="false"
                 class="maxwidth"
               />
@@ -466,19 +478,29 @@
             </div>
           </cv-tile>
 
-          <NsInlineNotification
-            v-if="error.configureModule"
-            kind="error"
-            :title="$t('action.configure-module')"
-            :description="error.configureModule"
-            :showCloseButton="false"
-          />
-          <div class="save-bar">
+          <!-- Sticky stops at its parent: keep the bar a child of the form -->
+          <div ref="saveBar" class="save-bar">
+            <NsInlineNotification
+              v-if="isSaveRefused"
+              kind="error"
+              :title="$t('error.validation_error')"
+              :description="refusedFields.join(', ')"
+              :showCloseButton="false"
+              class="save-error"
+            />
+            <NsInlineNotification
+              v-if="error.configureModule"
+              kind="error"
+              :title="$t('action.configure-module')"
+              :description="error.configureModule"
+              :showCloseButton="false"
+              class="save-error"
+            />
             <NsButton
               kind="primary"
               :icon="Save20"
               :loading="loading.configureModule"
-              :disabled="stillLoading"
+              :disabled="isSaveDisabled"
               >{{ $t("settings.save") }}</NsButton
             >
           </div>
@@ -538,6 +560,22 @@ const LANGUAGES = {
   nl_NL: "Nederlands",
 };
 
+// The fields that can be refused, in the order of the page, with their label
+const FIELD_LABELS = {
+  host: "settings.glpi_fqdn",
+  lets_encrypt: "apps_lets_encrypt.request_https_certificate",
+  language: "settings.language",
+  mail_from: "settings.mail_from",
+  admin_password: "settings.admin_password",
+  admin_password_confirm: "settings.admin_password_confirm",
+  user_domain: "settings.user_domain",
+  admin_group: "settings.admin_group",
+  ldap_sync: "settings.ldap_sync",
+  inventory: "settings.inventory",
+  inventory_auth: "settings.inventory_auth",
+  deploy: "settings.deploy",
+};
+
 export default {
   name: "Settings",
   mixins: [
@@ -558,6 +596,11 @@ export default {
       },
       status: {},
       validationErrorDetails: [],
+      isCertificateRefused: false,
+      isConfigLoaded: false,
+      isSaveRefused: false,
+      refusedFields: [],
+      pointerPress: false,
       urlCheckInterval: null,
       host: "",
       configuredHost: "",
@@ -622,6 +665,10 @@ export default {
         this.loading.configureModule ||
         this.loading.getStatus
       );
+    },
+    // Without the configuration a save would write the default values
+    isSaveDisabled() {
+      return this.stillLoading || !this.isConfigLoaded;
     },
     isPasswordActive() {
       // before the configuration loads every instance looks unconfigured
@@ -765,6 +812,7 @@ export default {
     },
     getConfiguration() {
       this.loading.getConfiguration = true;
+      this.isConfigLoaded = false;
       this.error.getConfiguration = "";
       const fail = (message) => {
         this.error.getConfiguration = message;
@@ -800,8 +848,12 @@ export default {
           this.isChangePassword = false;
           this.adminPassword = "";
 
+          this.isConfigLoaded = true;
           this.loading.getConfiguration = false;
-          this.focusElement("host");
+          // on a reload after a save the focus would jump to the top of the page
+          if (!config.host) {
+            this.focusElement("host");
+          }
         },
         aborted: fail,
         failed: fail,
@@ -858,24 +910,119 @@ export default {
       this.adminGroupComboKey++;
       this.loading.listDomainGroups = false;
     },
+    // The focus of a press comes in the same task as its mouse down
+    markPointerPress(event) {
+      // A tap on Save must not stop the scroll to the refused field
+      if (this.$refs.saveBar.contains(event.target)) {
+        return;
+      }
+      this.pointerPress = true;
+      setTimeout(() => {
+        this.pointerPress = false;
+      }, 0);
+    },
+    // A press must not scroll: the page would move before the release and the click would be lost
+    keepFocusClear(event) {
+      if (!this.pointerPress) {
+        this.showAboveSaveBar(event.target);
+      }
+    },
+    // The browser takes a field under the bar as visible and does not scroll to it
+    showAboveSaveBar(field) {
+      const bar = this.$refs.saveBar;
+      if (!bar || bar.contains(field)) {
+        return;
+      }
+      // The error text under the field needs about 4rem
+      const bottom = field.getBoundingClientRect().bottom + 64;
+      if (bottom <= bar.getBoundingClientRect().top) {
+        return;
+      }
+      // Unlike the focus itself, this honours scroll-margin-bottom
+      field.scrollIntoView({ block: "nearest" });
+      // A field taller than the free space keeps its top in view
+      if (field.getBoundingClientRect().top < 0) {
+        field.scrollIntoView({ block: "start" });
+      }
+    },
+    fieldLabel(name) {
+      const key = FIELD_LABELS[name];
+      if (!key) {
+        return name;
+      }
+      return name === "lets_encrypt" ? this.core.$t(key) : this.$t(key);
+    },
+    // Whether the page has a place that shows the error of this field
+    hasErrorPlace(name) {
+      if (name === "admin_password" || name === "admin_password_confirm") {
+        return this.isPasswordActive;
+      }
+      if (name === "user_domain" || name === "admin_group") {
+        return this.isLdapEnabled && this.userDomainOptions.length > 0;
+      }
+      return [
+        "host",
+        "lets_encrypt",
+        "language",
+        "mail_from",
+        "deploy",
+      ].includes(name);
+    },
+    goToField(name) {
+      // wait for the fields to be enabled again and for the bar to take its new height
+      this.$nextTick(() => {
+        if (name === "admin_password") {
+          this.focusPasswordField = { element: "newPassword" };
+        } else if (name === "admin_password_confirm") {
+          this.focusPasswordField = { element: "confirmPassword" };
+        } else if (name === "lets_encrypt") {
+          this.$refs.certificateError.$el.scrollIntoView({ block: "center" });
+        } else if (name === "deploy") {
+          this.$refs.deploy.$el.scrollIntoView({ block: "center" });
+        } else if (name === "host" && this.isHostLocked) {
+          // A locked field cannot take the focus
+          this.$refs.host.$el.scrollIntoView({ block: "center" });
+        } else {
+          this.focusElement(name);
+          // An already focused field gets no focus event
+          this.$nextTick(() =>
+            this.showAboveSaveBar(this.$refs[name].$el || this.$refs[name])
+          );
+        }
+      });
+    },
+    // Name the refused fields in the bar: they can be out of the screen
+    showRefusedFields(errors) {
+      const order = Object.keys(FIELD_LABELS);
+      const position = (name) =>
+        order.includes(name) ? order.indexOf(name) : order.length;
+      const names = Object.keys(errors).sort(
+        (a, b) => position(a) - position(b)
+      );
+      this.isSaveRefused = true;
+      this.refusedFields = names.map((name) =>
+        this.hasErrorPlace(name)
+          ? this.fieldLabel(name)
+          : this.fieldLabel(name) + ": " + this.$t(errors[name])
+      );
+      const first = names.find((name) => this.hasErrorPlace(name));
+      if (first) {
+        this.goToField(first);
+      }
+    },
     validateConfigureModule() {
       this.clearErrors(this);
       this.validationErrorDetails = [];
-      let isValidationOk = true;
-
-      const fail = (field, message, focus = true) => {
-        this.error[field] = message;
-        if (isValidationOk && focus) {
-          this.focusElement(field);
-        }
-        isValidationOk = false;
-      };
+      this.isCertificateRefused = false;
+      this.isSaveRefused = false;
+      this.refusedFields = [];
+      const errors = {};
 
       if (!this.host) {
-        fail("host", "common.required");
+        errors.host = "common.required";
       }
       if (!this.language) {
-        fail("language", "common.required");
+        errors.language = "common.required";
       }
       if (this.isPasswordActive) {
         const v = this.adminPasswordValidation;
@@ -887,47 +1034,47 @@ export default {
           v.isNumberOk &&
           v.isSymbolOk;
         if (!isStrong) {
-          fail("admin_password", "settings.admin_password_too_weak", false);
-          this.focusPasswordField = { element: "newPassword" };
+          errors.admin_password = "settings.admin_password_too_weak";
         } else if (!v.isEqualOk) {
-          fail(
-            "admin_password_confirm",
-            "settings.admin_password_mismatch",
-            false
-          );
-          this.focusPasswordField = { element: "confirmPassword" };
+          errors.admin_password_confirm = "settings.admin_password_mismatch";
         }
       }
       if (this.isLdapEnabled && !this.userDomain) {
-        fail("user_domain", "common.required");
+        errors.user_domain = "common.required";
       }
-      return isValidationOk;
+      if (!Object.keys(errors).length) {
+        return true;
+      }
+      Object.assign(this.error, errors);
+      this.showRefusedFields(errors);
+      return false;
     },
     configureModuleValidationFailed(validationErrors) {
       this.loading.configureModule = false;
-      let focusAlreadySet = false;
-      for (const validationError of validationErrors) {
-        const param = validationError.parameter;
-        if (validationError.details) {
-          this.validationErrorDetails = validationError.details
+      const errors = {};
+      for (const { parameter, error, details } of validationErrors) {
+        // Only the certificate request has details, shown under its switch
+        if (details || parameter === "lets_encrypt") {
+          this.isCertificateRefused = true;
+          this.validationErrorDetails = (details || "")
             .split("\n")
             .filter((detail) => detail.trim() !== "");
-        } else {
-          this.error[param] = this.$t("settings." + validationError.error);
-          if (!focusAlreadySet) {
-            if (param === "admin_password") {
-              this.focusPasswordField = { element: "newPassword" };
-            } else if (this.$refs[param]) {
-              // A radio group such as deploy has no field to focus
-              this.focusElement(param);
-            }
-            focusAlreadySet = true;
-          }
+          errors.lets_encrypt = "apps_lets_encrypt.cannot_obtain_certificate";
+          continue;
         }
+        let message = "settings." + error;
+        // $te ignores the English fallback
+        if (!this.$te(message) && !this.$te(message, "en")) {
+          console.error("validation error without text", parameter, error);
+          message = "error.validation_error";
+        }
+        errors[parameter] = message;
+        this.error[parameter] = message;
       }
+      this.showRefusedFields(errors);
     },
     configureModule() {
-      if (!this.validateConfigureModule()) {
+      if (this.isSaveDisabled || !this.validateConfigureModule()) {
         return;
       }
 
@@ -995,14 +1142,17 @@ export default {
 
 .settings-section {
   display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-05 $spacing-09;
+  gap: $spacing-09;
   margin-bottom: $spacing-07;
   padding: $spacing-07;
 }
 
 .section-intro {
-  flex: 1 1 15rem;
+  // Same width in every tile: a long title wraps instead of widening the column
+  flex: 0 0 15rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
 
   h3 {
     margin-bottom: $spacing-03;
@@ -1015,7 +1165,7 @@ export default {
 }
 
 .section-body {
-  flex: 999 1 30rem;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -1026,19 +1176,94 @@ fieldset {
 
 .password-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-05;
+}
+
+.settings-form {
+  margin-bottom: 0;
 }
 
 // keep Save reachable on this long page
 .save-bar {
   position: sticky;
   bottom: 0;
-  z-index: 1;
+  // over the fields, under the tooltips and list menus
+  z-index: 10;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: $spacing-05;
   padding: $spacing-05 $spacing-07;
   background-color: $ui-02;
   border-top: 1px solid $ui-03;
+}
+
+.save-bar .save-error {
+  flex: 1 1 20rem;
+  max-width: none;
+  // The notification style has a bottom margin of its own
+  margin: 0;
+}
+
+// Carbon gives a notification 18rem at least: too wide for a phone
+.settings-form ::v-deep .bx--inline-notification {
+  min-width: 0;
+}
+
+// The password checks are wider than the column on a phone
+.settings-form ::v-deep .password-meter {
+  flex-wrap: wrap;
+}
+
+// Without it the browser sees a field under the bar as visible and does not scroll
+.settings-form ::v-deep * {
+  scroll-margin-bottom: 10rem;
+}
+
+// The bar is higher on a phone while the error shows
+.settings-form.save-failed ::v-deep * {
+  scroll-margin-bottom: 17rem;
+}
+
+.settings-form .save-bar ::v-deep * {
+  scroll-margin-bottom: 0;
+}
+
+@media (max-width: 55.98rem) {
+  .settings-section {
+    gap: $spacing-07;
+    padding: $spacing-06;
+  }
+
+  .section-intro {
+    flex-basis: 10rem;
+  }
+}
+
+@media (max-width: 41.98rem) {
+  .settings-section {
+    flex-direction: column;
+    gap: $spacing-05;
+    padding: $spacing-05;
+  }
+
+  .section-intro,
+  .section-body {
+    flex: none;
+  }
+
+  .save-bar {
+    padding: $spacing-05;
+  }
+}
+</style>
+
+<style lang="scss">
+// The page padding under the bar would move it up at the end of the scroll
+#main-content:has(.settings-form) {
+  padding-bottom: 0;
 }
 </style>
