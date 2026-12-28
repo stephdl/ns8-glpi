@@ -8,6 +8,7 @@ ${COPY_HOST}         glpi-copy.ns8-ci.test
 ${MAIL_FROM}         glpi-ci@ns8-ci.test
 ${restored}          ${FALSE}
 ${copy_id}           ${EMPTY}
+${clone_id}          ${EMPTY}
 ${backup_key}        ${None}
 ${repository_created}    ${FALSE}
 ${fresh_id}          ${EMPTY}
@@ -200,6 +201,32 @@ Give the copy a new host name
     ${config} =    Run task    module/${copy_id}/get-configuration    {}
     Should Be Equal    ${config['host']}    ${COPY_HOST}
     Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers    ${COPY_HOST}
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+
+Clone the instance next to its running source
+    [Setup]    The copy exists
+    ${source} =    Run task    module/${module_id}/get-configuration    {}
+    ${out} =    Run task    cluster/clone-module    {"module":"${module_id}","node":1,"replace":false}
+    Set Suite Variable    ${clone_id}    ${out}[module_id]
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active glpi.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0    the source must keep running
+    # Same host name, login and settings, with a route of its own
+    ${config} =    Run task    module/${clone_id}/get-configuration    {}
+    Should Be Equal    ${config}    ${source}
+    Should Be True    ${config['route_configured']}
+    Should Not Be True    ${config['lets_encrypt']}
+    Wait Until Keyword Succeeds    30 times    10 seconds    Saved data    ${pcid}    ${tid}    ${clone_id}
+    ${data} =    Saved data    ${pcid}    ${tid}    ${clone_id}
+    Should Be Equal    ${data}    ${data_before}
+
+Remove the clone
+    Skip If    '${clone_id}' == ''    no clone was made
+    Should Not Be Equal    ${clone_id}    ${module_id}
+    ${rc} =    Execute Command    remove-module --no-preserve ${clone_id}
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Set Suite Variable    ${clone_id}    ${EMPTY}
     Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
 
 Check a host name used by another instance is refused

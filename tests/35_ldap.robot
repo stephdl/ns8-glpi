@@ -49,13 +49,27 @@ Remove the OpenLDAP domain
         Wait Until Keyword Succeeds    30 times    5 seconds    Domain is listed    ${FALSE}
     END
 
-*** Test Cases ***
-Set an OpenLDAP domain in GLPI
+Create the OpenLDAP domain
     ${response} =    Run task    cluster/add-internal-provider    {"image":"openldap","node":1}
     # Saved at once, so the teardown removes the provider even if a later step fails
     Set Suite Variable    ${ldap_id}    ${response['module_id']}
     Run task    module/${ldap_id}/configure-module
     ...    {"domain":"${LDAP_DOMAIN}","admuser":"ci-admin","admpass":"${LDAP_PASSWORD}","provision":"new-domain"}
+
+The domain settings are kept in
+    [Arguments]    ${id}
+    ${config} =    Run task    module/${id}/get-configuration    {}
+    Should Be Equal    ${config['user_domain']}    ${LDAP_DOMAIN}
+    Should Be Equal    ${config['admin_group']}    ${ADMIN_GROUP}
+    Should Be True    ${config['ldap_sync']}
+
+The domain user logs in
+    ${page} =    Log in to GLPI    ci-admin    ${LDAP_PASSWORD}
+    Should Contain    ${page}    ti-logout
+
+*** Test Cases ***
+Set an OpenLDAP domain in GLPI
+    Create the OpenLDAP domain
     Run task    module/${ldap_id}/add-user
     ...    {"user":"ci-plain","display_name":"CI Plain","password":"${LDAP_PASSWORD}"}
     # The domain is listed before the LDAP proxy has a port for it. GLPI would then get no
@@ -110,3 +124,35 @@ Check only local accounts log in without a user domain
     Should Contain    ${page}    Incorrect username or password
     ${page} =    Log in to GLPI    glpi    ${GLPI_PASSWORD}
     Should Contain    ${page}    ti-logout
+
+Move the instance without its user domain
+    Run task    module/${module_id}/configure-module
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"user_domain":"${LDAP_DOMAIN}","admin_group":"${ADMIN_GROUP}","ldap_sync":true,"mail_from":"","language":"en_GB"}
+    ${rc} =    Execute Command    remove-module --no-preserve ${ldap_id}
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Set Suite Variable    ${ldap_id}    ${EMPTY}
+    Wait Until Keyword Succeeds    30 times    5 seconds    Domain is listed    ${FALSE}
+    ${out} =    Run task    cluster/clone-module    {"module":"${module_id}","node":1,"replace":true}
+    # At once, so a failure below never leaves the next suites on a removed instance
+    Set Global Variable    ${module_id}    ${out}[module_id]
+    Wait Until Keyword Succeeds    30 times    10 seconds    GLPI answers
+    The domain settings are kept in    ${module_id}
+    ${page} =    Log in to GLPI    glpi    ${GLPI_PASSWORD}
+    Should Contain    ${page}    ti-logout
+
+Check a save keeps the missing domain and refuses an unknown one
+    Run task    module/${module_id}/configure-module
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"user_domain":"${LDAP_DOMAIN}","admin_group":"${ADMIN_GROUP}","ldap_sync":true,"mail_from":"","language":"fr_FR"}
+    The domain settings are kept in    ${module_id}
+    ${output} =    Run task    module/${module_id}/configure-module
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"user_domain":"unknown.glpi-ci.test","admin_group":"","ldap_sync":false,"mail_from":"","language":"en_GB"}
+    ...    decode_json=${FALSE}    rc_expected=2
+    Should Contain    ${output}    user_domain_not_found
+
+Check the login works again when the domain comes back
+    Create the OpenLDAP domain
+    # Nothing is saved in Settings: the event of the provider is enough
+    Wait Until Keyword Succeeds    30 times    5 seconds    The domain user logs in
+    ${bound} =    Execute Command    redis-cli hget cluster/module_domains ${module_id}
+    Should Be Equal    ${bound.strip()}    ${LDAP_DOMAIN}

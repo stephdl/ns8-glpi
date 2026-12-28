@@ -8,7 +8,7 @@
 # It records the calls, to check what a step asked the platform to do.
 
 import sys
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 SD_ERR = "<3>"
 SD_WARNING = "<4>"
@@ -17,11 +17,16 @@ calls = []
 route = {}
 # What Traefik answers when a step asks if another route serves a host
 route_in_use = False
+# The user domains of the cluster, and those bound to the module
+domains = []
+bound_domains = []
 
 
-def reset(new_route=None, new_route_in_use=False):
+def reset(new_route=None, new_route_in_use=False, new_domains=(), new_bound_domains=()):
     global route_in_use
     calls.clear()
+    domains[:] = new_domains
+    bound_domains[:] = new_bound_domains
     route.clear()
     route.update(new_route or {})
     route_in_use = new_route_in_use
@@ -59,8 +64,24 @@ def assert_exp(exp, message="Assertion failed"):
         sys.exit(2)
 
 
-def bind_user_domains(domains):
-    calls.append(("bind_user_domains", domains))
+def bind_user_domains(domain_list, check=False):
+    calls.append(("bind_user_domains", domain_list))
+    if check:
+        # The core refuses a domain that is not in the cluster
+        assert_exp(set(domain_list) <= set(domains))
+
+
+def redis_connect(use_replica=False):
+    return None
+
+
+def get_bound_domain_list(rdb):
+    return list(bound_domains)
+
+
+def run_helper(*args):
+    calls.append(("run_helper", *args))
+    return SimpleNamespace(check_returncode=lambda: None)
 
 
 class _Tasks:
@@ -74,7 +95,10 @@ tasks = _Tasks()
 
 class Ldapproxy:
     def get_domains_list(self):
-        return []
+        return list(domains)
+
+    def get_domain(self, domain):
+        return {"port": 20000} if domain in domains else None
 
 
 # The steps import agent.ldapproxy, a package module on a node

@@ -28,15 +28,22 @@ def step_path(action, step):
     return os.path.join(IMAGEROOT, "actions", action, step)
 
 
-def run_step(action, step, stdin=None, env=None, files=None, route=None, route_in_use=False):
-    """Run one action step in this process, as the agent of NS8 would run it.
+def run_step(action, step, *args, **kwargs):
+    """Run one action step in this process, as the agent of NS8 would run it."""
+    return run_python(step_path(action, step), *args, **kwargs)
 
-    The step runs in an empty working directory, with only the given environment.
+
+def run_python(path, stdin=None, env=None, files=None, route=None, route_in_use=False, domains=(),
+               bound_domains=()):
+    """Run one Python script of imageroot in this process.
+
+    The script runs in an empty working directory, with only the given environment.
     A test can replace glpi_agents.run, the socket or TLS around this call.
     files maps a relative path to its content, for files the step looks for.
     route_in_use is the answer of Traefik when the step asks if a host is taken.
+    domains are the user domains of the cluster, bound_domains those bound to the module.
     """
-    agent.reset(route, route_in_use)
+    agent.reset(route, route_in_use, domains, bound_domains)
     out = io.StringIO()
     err = io.StringIO()
     saved_env = dict(os.environ)
@@ -45,9 +52,9 @@ def run_step(action, step, stdin=None, env=None, files=None, route=None, route_i
     code = 0
     with tempfile.TemporaryDirectory() as workdir:
         for name, content in (files or {}).items():
-            path = os.path.join(workdir, name)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w") as fp:
+            file_path = os.path.join(workdir, name)
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
+            with open(file_path, "w") as fp:
                 fp.write(content)
         os.environ.clear()
         os.environ["AGENT_INSTALL_DIR"] = workdir
@@ -57,7 +64,7 @@ def run_step(action, step, stdin=None, env=None, files=None, route=None, route_i
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 try:
-                    runpy.run_path(step_path(action, step), run_name="__main__")
+                    runpy.run_path(path, run_name="__main__")
                 except SystemExit as ex:
                     code = ex.code or 0
         finally:

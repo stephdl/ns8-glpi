@@ -132,8 +132,9 @@ The local `glpi` account always works, even when the domain is down.
 If the user domain is unreachable, the LDAP directory and the admin rule are kept as they are.
 
 If the user domain is removed from the cluster, the LDAP directory is disabled but not deleted.
-GLPI users stay linked to it and work again if the domain comes back. Local accounts still
-work. The same happens after a restore or a clone on a cluster without that domain.
+Local accounts still work. Settings keeps the domain, the admin group and the synchronization, and
+shows a warning. When the domain comes back, its users can log in again with nothing to do. The
+same happens after a restore, a clone or a move on a cluster without that domain.
 
 ## Email
 
@@ -214,20 +215,18 @@ backups stay. Start GLPI and run the backup again.
 An instance that was never configured has no database. It can be backed up and restored, and it
 stays not configured after the restore, with the defaults of a new install.
 
-A restore gives back the settings, the data and the `glpi` password. If the user domain is not in
-the cluster, LDAP login is disabled and local accounts still work.
-
-A clone has no Traefik route until its settings are saved. Give it a new host name then: the host
-name of its source is accepted, and both instances would share it. A move keeps its host name.
+A restore, a clone and a move give an identical copy: same host name, settings, data and `glpi`
+password. If the user domain is not in the cluster, only the local accounts can log in until it
+comes back.
 
 A restore in place replaces the instance. The old instance is removed at the end of the restore,
 and the host name may not answer for a few seconds while this happens.
 
-A restore next to a running source gives a copy with the same host name. Either instance may
-answer on that name, so give the copy a new host name in Settings. If GLPI already knows agents, use
+A clone, or a restore next to a running source, gives a copy with the same host name. Either
+instance may answer on that name, so give one of them a new host name in Settings. If GLPI already knows agents, use
 **Change host name** first.
 
-Let's Encrypt is off after a restore or a move, because the DNS may not point to the node yet. Turn
+Let's Encrypt is off after a restore, a clone or a move, because the DNS may not point to the node yet. Turn
 it on again in Settings when the DNS points to the node.
 
 An email still queued in GLPI when the backup was made may be sent twice.
