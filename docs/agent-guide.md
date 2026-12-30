@@ -1,5 +1,7 @@
 # Agent guide
 
+**English** · [Français](fr/agent-guide.md) · [Español](es/agent-guide.md) · [Italiano](it/agent-guide.md) · [Deutsch](de/agent-guide.md)
+
 This guide is for the people who link the computers to GLPI and install software on them. The
 module settings are in the [admin guide](admin-guide.md).
 
