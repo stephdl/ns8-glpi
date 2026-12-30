@@ -1,5 +1,7 @@
 # ns8-glpi
 
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Deutsch](README.de.md)
+
 [GLPI](https://glpi-project.org/) IT service management for [NethServer 8](https://github.com/NethServer/ns8-core).
 Track your assets, open and follow tickets, and let the users of an NS8 user domain log in with
 their own account. GLPI sends its notifications through the cluster smarthost.
@@ -75,7 +77,7 @@ The first start installs the GLPI database, it takes about one minute. Open
 
 ## Testing
 
-The Robot Framework tests in [tests/](tests/) run on a NS8 node, in one of two scenarios:
+The Robot Framework tests in [tests/](tests/) run on an NS8 node, in one of two scenarios:
 
 - `install` installs the image under test on a clean node.
 - `update` installs the release of the stephdl forge, then moves it to the image under test with
@@ -110,7 +112,8 @@ node --test 'tests/unit/*.test.mjs'
 The first command tests the Python action steps with a fake `agent` module. The second tests the
 UI code. The CI runs both on every pull request.
 
-## UI translation
+## Translations
 
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-Edit only `ui/public/i18n/en/translation.json`, the other languages are managed by Weblate.
+The UI is translated into English, French, Italian, German, Spanish, Portuguese and Basque, in
+`ui/public/i18n/<lang>/translation.json`. This README and the pages of `docs/` are translated
+into French, Spanish, Italian and German, in `README.<lang>.md` and `docs/<lang>/`.

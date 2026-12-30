@@ -1,5 +1,7 @@
 # User guide
 
+**English** · [Français](fr/user-guide.md) · [Español](es/user-guide.md) · [Italiano](it/user-guide.md) · [Deutsch](de/user-guide.md)
+
 This guide is for the people who use GLPI: the users who open tickets, and the administrators
 who manage them. Your administrator gives you the address, like `https://glpi.example.org/`.
 
