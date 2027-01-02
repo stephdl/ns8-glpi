@@ -37,7 +37,8 @@ login, with the Self-Service profile. Members of an optional domain group get Su
   email, backup and restore, upgrade, troubleshooting.
 - [User guide](docs/user-guide.md): for the people who use GLPI. Log in, profiles, notifications.
 - [Agent guide](docs/agent-guide.md): for whoever links the computers. Enrollment keys, install
-  commands for Windows, Linux and macOS, and how to deploy an application with GLPI.
+  commands for Windows, Linux and macOS, agent updates.
+- [Deploy guide](docs/deploy-guide.md): for whoever installs software on the computers with GLPI.
 - [Architecture](docs/architecture.md): containers, what the module writes into GLPI, backup,
   events and actions.
 
