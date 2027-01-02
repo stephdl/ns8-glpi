@@ -42,7 +42,8 @@ grupo del dominio reciben Super-Admin.
 - [Guía del usuario](docs/es/user-guide.md): para las personas que usan GLPI. Inicio de sesión,
   perfiles, notificaciones.
 - [Guía del agente](docs/es/agent-guide.md): para quien vincula los equipos. Claves de registro,
-  comandos de instalación para Windows, Linux y macOS, y cómo desplegar una aplicación con GLPI.
+  comandos de instalación para Windows, Linux y macOS, actualización de los agentes.
+- [Guía de despliegue](docs/es/deploy-guide.md): para quien instala software en los equipos con GLPI.
 - [Arquitectura](docs/es/architecture.md): contenedores, qué escribe el módulo en GLPI, copia de
   seguridad, eventos y acciones.
 

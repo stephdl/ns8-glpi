@@ -169,7 +169,8 @@ die Agenten auf und gibt die Befehle zur Aktualisierung aus. Die Einzelheiten st
 
 Die Paketverteilung installiert das mit dem Modul ausgelieferte Plugin GLPI Inventory. Beim
 Abschalten wird das Plugin deaktiviert, seine Pakete und Aufgaben bleiben aber erhalten. Ein
-von Hand aus dem Marketplace installiertes Plugin wird nie ersetzt.
+von Hand aus dem Marketplace installiertes Plugin wird nie ersetzt. Die Verwendung steht im
+[Verteilungshandbuch](deploy-guide.md).
 
 ## GLPI-Zustand auf der Statusseite
 

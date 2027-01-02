@@ -40,7 +40,8 @@ dominio facoltativo ricevono Super-Admin.
   problemi.
 - [Guida utente](docs/it/user-guide.md): per chi usa GLPI. Accesso, profili, notifiche.
 - [Guida agli agent](docs/it/agent-guide.md): per chi collega i computer. Chiavi di registrazione,
-  comandi di installazione per Windows, Linux e macOS, e come distribuire un'applicazione con
+  comandi di installazione per Windows, Linux e macOS, aggiornamento degli agent.
+- [Guida alla distribuzione](docs/it/deploy-guide.md): per chi installa software sui computer con
   GLPI.
 - [Architettura](docs/it/architecture.md): container, ciò che il modulo scrive in GLPI, backup,
   eventi e azioni.

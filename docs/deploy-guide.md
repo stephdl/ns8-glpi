@@ -1,5 +1,7 @@
 # Deploy guide
 
+**English** · [Français](fr/deploy-guide.md) · [Español](es/deploy-guide.md) · [Italiano](it/deploy-guide.md) · [Deutsch](de/deploy-guide.md)
+
 This guide is for the people who install, update or remove software on the computers with GLPI. The
 computers must be linked to GLPI first, see the [agent guide](agent-guide.md).
 

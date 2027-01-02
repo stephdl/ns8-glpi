@@ -41,8 +41,10 @@ optionalen Domaingruppe erhalten Super-Admin.
 - [Benutzerhandbuch](docs/de/user-guide.md): für die Personen, die GLPI nutzen. Anmeldung,
   Profile, Benachrichtigungen.
 - [Agentenhandbuch](docs/de/agent-guide.md): für alle, die die Computer anbinden.
-  Registrierungsschlüssel, Installationsbefehle für Windows, Linux und macOS und die
-  Verteilung einer Anwendung mit GLPI.
+  Registrierungsschlüssel, Installationsbefehle für Windows, Linux und macOS, Aktualisierung der
+  Agenten.
+- [Verteilungshandbuch](docs/de/deploy-guide.md): für alle, die mit GLPI Software auf den Computern
+  installieren.
 - [Architektur](docs/de/architecture.md): Container, was das Modul in GLPI schreibt, Backup,
   Events und Actions.
 

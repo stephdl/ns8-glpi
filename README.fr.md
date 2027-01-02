@@ -41,8 +41,9 @@ Les membres d'un groupe du domaine, facultatif, reçoivent le profil Super-Admin
 - [Guide de l'utilisateur](docs/fr/user-guide.md) : pour les personnes qui utilisent GLPI.
   Connexion, profils, notifications.
 - [Guide des agents](docs/fr/agent-guide.md) : pour la personne qui relie les ordinateurs. Clés
-  d'enrôlement, commandes d'installation pour Windows, Linux et macOS, et déploiement d'une
-  application avec GLPI.
+  d'enrôlement, commandes d'installation pour Windows, Linux et macOS, mise à jour des agents.
+- [Guide de déploiement](docs/fr/deploy-guide.md) : pour la personne qui installe des logiciels sur
+  les ordinateurs avec GLPI.
 - [Architecture](docs/fr/architecture.md) : conteneurs, ce que le module écrit dans GLPI,
   sauvegarde, événements et actions.
 

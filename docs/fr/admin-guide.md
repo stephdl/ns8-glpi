@@ -166,7 +166,8 @@ page **Enrôlement** crée les clés d'enrôlement et donne les commandes d'inst
 
 Le déploiement de paquets installe le plugin GLPI Inventory livré avec le module. Si vous le
 désactivez, le plugin est désactivé mais ses paquets et ses tâches sont conservés. Un plugin
-installé à la main depuis le marketplace n'est jamais remplacé.
+installé à la main depuis le marketplace n'est jamais remplacé. Son utilisation est décrite dans le
+[guide de déploiement](deploy-guide.md).
 
 ## Santé de GLPI sur la page État
 
