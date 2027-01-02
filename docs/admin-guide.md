@@ -157,7 +157,7 @@ commands. The details are in the
 
 Package deployment installs the GLPI Inventory plugin shipped with the module. Turning it off
 deactivates the plugin but keeps its packages and tasks. A plugin installed by hand from the
-marketplace is never replaced.
+marketplace is never replaced. How to use it is in the [deploy guide](deploy-guide.md).
 
 ## GLPI health on the Status page
 

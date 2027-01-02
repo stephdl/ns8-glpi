@@ -164,7 +164,8 @@ dettagli sono nella [guida agli agent](agent-guide.md).
 
 La distribuzione dei pacchetti installa il plugin GLPI Inventory fornito con il modulo.
 Disattivandola, il plugin viene disattivato ma i suoi pacchetti e le sue attività vengono
-mantenuti. Un plugin installato a mano dal marketplace non viene mai sostituito.
+mantenuti. Un plugin installato a mano dal marketplace non viene mai sostituito. L'uso è descritto nella
+[guida alla distribuzione](deploy-guide.md).
 
 ## Stato di GLPI nella pagina Stato
 

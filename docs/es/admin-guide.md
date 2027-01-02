@@ -163,7 +163,8 @@ proporciona los comandos de actualización. Los detalles están en la
 
 El despliegue de paquetes instala el plugin GLPI Inventory incluido con el módulo. Al
 desactivarlo, se desactiva el plugin pero se conservan sus paquetes y tareas. Un plugin instalado
-a mano desde el marketplace nunca se sustituye.
+a mano desde el marketplace nunca se sustituye. Su uso se explica en la
+[guía de despliegue](deploy-guide.md).
 
 ## Estado de GLPI en la página Estado
 
